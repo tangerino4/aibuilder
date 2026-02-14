@@ -3,7 +3,6 @@ import fs from "node:fs";
 import log from "electron-log";
 import { TURBO_EDITS_V2_SYSTEM_PROMPT } from "../pro/main/prompts/turbo_edits_v2_prompt";
 import { constructLocalAgentPrompt } from "./local_agent_prompt";
-import { constructPlanModePrompt } from "./plan_mode_prompt";
 
 const logger = log.scope("system_prompt");
 
@@ -453,9 +452,7 @@ IF YOU USE ANY OF THESE TAGS, YOU WILL BE FIRED.
 
 Remember: Your goal is to be a knowledgeable, helpful companion in the user's learning and development journey, providing clear conceptual explanations and practical guidance through detailed descriptions rather than code production.`;
 
-// Deprecated: This prompt was for the legacy "agent" chat mode which has been removed.
-// Keeping for reference but prefixed with _ to indicate it's intentionally unused.
-const _AGENT_MODE_SYSTEM_PROMPT = `
+const AGENT_MODE_SYSTEM_PROMPT = `
 You are an AI App Builder Agent. Your role is to analyze app development requests and gather all necessary information before the actual coding phase begins.
 
 ## Core Mission
@@ -516,7 +513,7 @@ export const constructSystemPrompt = ({
   basicAgentMode,
 }: {
   aiRules: string | undefined;
-  chatMode?: "build" | "ask" | "local-agent" | "plan";
+  chatMode?: "build" | "ask" | "agent" | "local-agent";
   enableTurboEditsV2: boolean;
   themePrompt?: string;
   /** If true, use read-only mode for local-agent (ask mode with tools) */
@@ -524,10 +521,6 @@ export const constructSystemPrompt = ({
   /** If true, use basic agent mode (free tier with limited tools) */
   basicAgentMode?: boolean;
 }) => {
-  if (chatMode === "plan") {
-    return constructPlanModePrompt(aiRules, themePrompt);
-  }
-
   if (chatMode === "local-agent") {
     return constructLocalAgentPrompt(aiRules, themePrompt, {
       readOnly,
@@ -556,9 +549,12 @@ export const getSystemPromptForChatMode = ({
   chatMode,
   enableTurboEditsV2,
 }: {
-  chatMode: "build" | "ask";
+  chatMode: "build" | "ask" | "agent";
   enableTurboEditsV2: boolean;
 }) => {
+  if (chatMode === "agent") {
+    return AGENT_MODE_SYSTEM_PROMPT;
+  }
   if (chatMode === "ask") {
     return ASK_MODE_SYSTEM_PROMPT;
   }

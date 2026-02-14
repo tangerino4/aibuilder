@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 
 import { formatDistanceToNow } from "date-fns";
 import { PlusCircle, MoreVertical, Trash2, Edit3, Search } from "lucide-react";
-import { useAtom, useSetAtom } from "jotai";
-import {
-  selectedChatIdAtom,
-  removeChatIdFromAllTrackingAtom,
-  ensureRecentViewedChatIdAtom,
-} from "@/atoms/chatAtoms";
+import { useAtom } from "jotai";
+import { selectedChatIdAtom } from "@/atoms/chatAtoms";
 import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { dropdownOpenAtom } from "@/atoms/uiAtoms";
 import { ipc } from "@/ipc/types";
@@ -24,7 +19,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +34,6 @@ import { ChatSearchDialog } from "./ChatSearchDialog";
 import { useSelectChat } from "@/hooks/useSelectChat";
 
 export function ChatList({ show }: { show?: boolean }) {
-  const { t } = useTranslation("chat");
   const navigate = useNavigate();
   const [selectedChatId, setSelectedChatId] = useAtom(selectedChatIdAtom);
   const [selectedAppId] = useAtom(selectedAppIdAtom);
@@ -64,30 +58,17 @@ export function ChatList({ show }: { show?: boolean }) {
   // search dialog state
   const [isSearchDialogOpen, setIsSearchDialogOpen] = useState(false);
   const { selectChat } = useSelectChat();
-  const removeChatIdFromAllTracking = useSetAtom(
-    removeChatIdFromAllTrackingAtom,
-  );
-  const ensureRecentViewedChatId = useSetAtom(ensureRecentViewedChatIdAtom);
 
-  // Update selectedChatId when route changes and ensure chat appears in tabs.
-  // Uses ensureRecentViewedChatId (not push) to avoid moving existing tabs to
-  // the front on every navigation, which would defeat preserveTabOrder and
-  // drag-to-reorder.
+  // Update selectedChatId when route changes
   useEffect(() => {
     if (isChatRoute) {
       const id = routerState.location.search.id;
-      const chatId = Number(id);
-      if (Number.isFinite(chatId) && chatId > 0) {
-        setSelectedChatId(chatId);
-        ensureRecentViewedChatId(chatId);
+      if (id) {
+        console.log("Setting selected chat id to", id);
+        setSelectedChatId(id);
       }
     }
-  }, [
-    isChatRoute,
-    routerState.location.search,
-    setSelectedChatId,
-    ensureRecentViewedChatId,
-  ]);
+  }, [isChatRoute, routerState.location.search, setSelectedChatId]);
 
   if (!show) {
     return;
@@ -123,15 +104,18 @@ export function ChatList({ show }: { show?: boolean }) {
           updateSettings({ selectedChatMode: effectiveDefaultMode });
         }
 
-        // Refresh the chat list first so the new chat is in the cache
-        // before selectChat adds it to the tab bar
-        await invalidateChats();
+        // Navigate to the new chat
+        setSelectedChatId(chatId);
+        navigate({
+          to: "/chat",
+          search: { id: chatId },
+        });
 
-        // Navigate to the new chat (use selectChat so it appears at front of tab bar)
-        selectChat({ chatId, appId: selectedAppId });
+        // Refresh the chat list
+        await invalidateChats();
       } catch (error) {
         // DO A TOAST
-        showError(t("failedCreateChat", { error: (error as any).toString() }));
+        showError(`Failed to create new chat: ${(error as any).toString()}`);
       }
     } else {
       // If no app is selected, navigate to home page
@@ -142,21 +126,18 @@ export function ChatList({ show }: { show?: boolean }) {
   const handleDeleteChat = async (chatId: number) => {
     try {
       await ipc.chat.deleteChat(chatId);
-      showSuccess(t("chatDeleted"));
+      showSuccess("Chat deleted successfully");
 
-      // Remove from tab tracking to prevent stale IDs
-      removeChatIdFromAllTracking(chatId);
-
-      // If the deleted chat was selected, navigate to home (matches tab-close behavior)
+      // If the deleted chat was selected, navigate to home
       if (selectedChatId === chatId) {
         setSelectedChatId(null);
-        navigate({ to: "/" });
+        navigate({ to: "/chat" });
       }
 
       // Refresh the chat list
       await invalidateChats();
     } catch (error) {
-      showError(t("failedDeleteChat", { error: (error as any).toString() }));
+      showError(`Failed to delete chat: ${(error as any).toString()}`);
     }
   };
 
@@ -195,17 +176,16 @@ export function ChatList({ show }: { show?: boolean }) {
         className="overflow-y-auto h-[calc(100vh-112px)]"
         data-testid="chat-list-container"
       >
-        <SidebarGroupLabel>{t("recentChats")}</SidebarGroupLabel>
+        <SidebarGroupLabel>Recent Chats</SidebarGroupLabel>
         <SidebarGroupContent>
           <div className="flex flex-col space-y-4">
             <Button
               onClick={handleNewChat}
               variant="outline"
               className="flex items-center justify-start gap-2 mx-2 py-3"
-              data-testid="new-chat-button"
             >
               <PlusCircle size={16} />
-              <span>{t("newChat")}</span>
+              <span>New Chat</span>
             </Button>
             <Button
               onClick={() => setIsSearchDialogOpen(!isSearchDialogOpen)}
@@ -214,16 +194,16 @@ export function ChatList({ show }: { show?: boolean }) {
               data-testid="search-chats-button"
             >
               <Search size={16} />
-              <span>{t("searchChats")}</span>
+              <span>Search chats</span>
             </Button>
 
             {loading ? (
               <div className="py-3 px-4 text-sm text-gray-500">
-                {t("loadingChats")}
+                Loading chats...
               </div>
             ) : chats.length === 0 ? (
               <div className="py-3 px-4 text-sm text-gray-500">
-                {t("noChatsFound")}
+                No chats found
               </div>
             ) : (
               <SidebarMenu className="space-y-1">
@@ -246,7 +226,7 @@ export function ChatList({ show }: { show?: boolean }) {
                       >
                         <div className="flex flex-col w-full">
                           <span className="truncate">
-                            {chat.title || t("newChat")}
+                            {chat.title || "New Chat"}
                           </span>
                           <span className="text-xs text-gray-500">
                             {formatDistanceToNow(new Date(chat.createdAt), {
@@ -261,15 +241,15 @@ export function ChatList({ show }: { show?: boolean }) {
                           modal={false}
                           onOpenChange={(open) => setIsDropdownOpen(open)}
                         >
-                          <DropdownMenuTrigger
-                            className={buttonVariants({
-                              variant: "ghost",
-                              size: "icon",
-                              className: "ml-1",
-                            })}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <MoreVertical className="h-4 w-4" />
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="ml-1 w-4"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
                             align="end"
@@ -282,19 +262,19 @@ export function ChatList({ show }: { show?: boolean }) {
                               className="px-3 py-2"
                             >
                               <Edit3 className="mr-2 h-4 w-4" />
-                              <span>{t("renameChat")}</span>
+                              <span>Rename Chat</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() =>
                                 handleDeleteChatClick(
                                   chat.id,
-                                  chat.title || t("newChat"),
+                                  chat.title || "New Chat",
                                 )
                               }
                               className="px-3 py-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 focus:bg-red-50 dark:focus:bg-red-950/50"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
-                              <span>{t("deleteChat")}</span>
+                              <span>Delete Chat</span>
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>

@@ -10,7 +10,7 @@ testSkipIfWindows(
   async ({ po }) => {
     await po.setUpDyadPro({ localAgent: true });
     await po.importApp("minimal");
-    await po.chatActions.selectLocalAgentMode();
+    await po.selectLocalAgentMode();
 
     // Send prompt that triggers add_dependency (requires consent)
     await po.sendPrompt("tc=local-agent/add-dependency", {
@@ -18,19 +18,19 @@ testSkipIfWindows(
     });
 
     // Wait for consent banner to appear
-    await po.agentConsent.waitForAgentConsentBanner();
+    await po.waitForAgentConsentBanner();
 
     // Click "Always allow" - should persist the consent
-    await po.agentConsent.clickAgentConsentAlwaysAllow();
+    await po.clickAgentConsentAlwaysAllow();
 
     // Wait for chat to complete
-    await po.chatActions.waitForChatCompletion();
+    await po.waitForChatCompletion();
 
     await po.snapshotMessages();
 
     // Send prompt that triggers add_dependency (should not require consent this time)
     await po.sendPrompt("tc=local-agent/add-dependency");
-    await expect(po.agentConsent.getAgentConsentBanner()).not.toBeVisible();
+    await expect(po.getAgentConsentBanner()).not.toBeVisible();
   },
 );
 
@@ -39,7 +39,7 @@ testSkipIfWindows(
   async ({ po }) => {
     await po.setUpDyadPro({ localAgent: true });
     await po.importApp("minimal");
-    await po.chatActions.selectLocalAgentMode();
+    await po.selectLocalAgentMode();
 
     // Send prompt that triggers add_dependency (requires consent)
     await po.sendPrompt("tc=local-agent/add-dependency", {
@@ -47,13 +47,13 @@ testSkipIfWindows(
     });
 
     // Wait for consent banner to appear
-    await po.agentConsent.waitForAgentConsentBanner();
+    await po.waitForAgentConsentBanner();
 
     // Click "Allow once" - should allow this execution only
-    await po.agentConsent.clickAgentConsentAllowOnce();
+    await po.clickAgentConsentAllowOnce();
 
     // Wait for chat to complete
-    await po.chatActions.waitForChatCompletion();
+    await po.waitForChatCompletion();
 
     await po.snapshotMessages();
   },
@@ -64,7 +64,7 @@ testSkipIfWindows(
   async ({ po }) => {
     await po.setUpDyadPro({ localAgent: true });
     await po.importApp("minimal");
-    await po.chatActions.selectLocalAgentMode();
+    await po.selectLocalAgentMode();
 
     // Send prompt that triggers add_dependency (requires consent)
     await po.sendPrompt("tc=local-agent/add-dependency", {
@@ -72,13 +72,13 @@ testSkipIfWindows(
     });
 
     // Wait for consent banner to appear
-    await po.agentConsent.waitForAgentConsentBanner();
+    await po.waitForAgentConsentBanner();
 
     // Click "Decline" - should reject the tool execution
-    await po.agentConsent.clickAgentConsentDecline();
+    await po.clickAgentConsentDecline();
 
     // Wait for chat to complete (should show error about declined permission)
-    await po.chatActions.waitForChatCompletion();
+    await po.waitForChatCompletion();
 
     await po.snapshotMessages();
   },

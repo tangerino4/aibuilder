@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useSettings } from "@/hooks/useSettings";
 import { showSuccess, showError } from "@/lib/toast";
 
 export function VercelIntegration() {
-  const { t } = useTranslation(["home", "common"]);
   const { settings, updateSettings } = useSettings();
   const [isDisconnecting, setIsDisconnecting] = useState(false);
 
@@ -16,12 +14,14 @@ export function VercelIntegration() {
         vercelAccessToken: undefined,
       });
       if (result) {
-        showSuccess(t("integrations.vercel.disconnected"));
+        showSuccess("Successfully disconnected from Vercel");
       } else {
-        showError(t("integrations.vercel.failedDisconnect"));
+        showError("Failed to disconnect from Vercel");
       }
     } catch (err: any) {
-      showError(err.message || t("integrations.vercel.errorDisconnect"));
+      showError(
+        err.message || "An error occurred while disconnecting from Vercel",
+      );
     } finally {
       setIsDisconnecting(false);
     }
@@ -37,10 +37,10 @@ export function VercelIntegration() {
     <div className="flex items-center justify-between">
       <div>
         <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-          {t("integrations.vercel.title")}
+          Vercel Integration
         </h3>
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-          {t("integrations.vercel.connected")}
+          Your account is connected to Vercel.
         </p>
       </div>
 
@@ -51,9 +51,7 @@ export function VercelIntegration() {
         disabled={isDisconnecting}
         className="flex items-center gap-2"
       >
-        {isDisconnecting
-          ? t("common:disconnecting")
-          : t("integrations.vercel.disconnect")}
+        {isDisconnecting ? "Disconnecting..." : "Disconnect from Vercel"}
         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
           <path d="M24 22.525H0l12-21.05 12 21.05z" />
         </svg>

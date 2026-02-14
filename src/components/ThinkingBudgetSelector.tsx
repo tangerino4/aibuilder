@@ -7,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useTranslation } from "react-i18next";
 
 interface OptionInfo {
   value: string;
@@ -39,7 +38,6 @@ const options: OptionInfo[] = [
 
 export const ThinkingBudgetSelector: React.FC = () => {
   const { settings, updateSettings } = useSettings();
-  const { t } = useTranslation("settings");
 
   const handleValueChange = (value: string) => {
     updateSettings({ thinkingBudget: value as "low" | "medium" | "high" });
@@ -59,14 +57,11 @@ export const ThinkingBudgetSelector: React.FC = () => {
           htmlFor="thinking-budget"
           className="text-sm font-medium text-gray-700 dark:text-gray-300"
         >
-          {t("ai.thinkingBudget")}
+          Thinking Budget
         </label>
-        <Select
-          value={currentValue}
-          onValueChange={(v) => v && handleValueChange(v)}
-        >
+        <Select value={currentValue} onValueChange={handleValueChange}>
           <SelectTrigger className="w-[180px]" id="thinking-budget">
-            <SelectValue placeholder={t("ai.selectThinkingBudget")} />
+            <SelectValue placeholder="Select budget" />
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { testSkipIfWindows, Timeout } from "./helpers/test_helper";
+import { testSkipIfWindows } from "./helpers/test_helper";
 import fs from "fs-extra";
 import path from "path";
 import { execSync } from "child_process";
@@ -10,33 +10,28 @@ testSkipIfWindows("supabase migrations", async ({ po }) => {
 
   // Connect to Supabase
   await po.page.getByText("Set up supabase").click();
-  await po.appManagement.clickConnectSupabaseButton();
-  await po.navigation.clickBackButton();
+  await po.clickConnectSupabaseButton();
+  await po.clickBackButton();
 
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const migrationsDir = path.join(appPath, "supabase", "migrations");
 
   // --- SCENARIO 1: OFF BY DEFAULT ---
   await po.sendPrompt("tc=execute-sql-1");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   expect(fs.existsSync(migrationsDir)).toBe(false);
 
   // --- SCENARIO 2: TOGGLE ON ---
   // Go to settings to find the Supabase integration
-  await po.navigation.goToSettingsTab();
-  const migrationsSwitch = po.page.getByRole("switch", {
-    name: "Write SQL migration files",
-  });
-  await expect(migrationsSwitch).toBeVisible({ timeout: Timeout.MEDIUM });
+  await po.goToSettingsTab();
+  const migrationsSwitch = po.page.locator("#supabase-migrations");
   await migrationsSwitch.click();
-  // Wait for the setting to be persisted
-  await expect(migrationsSwitch).toBeChecked();
-  await po.navigation.goToChatTab();
+  await po.goToChatTab();
 
   // Send a prompt that triggers a migration
   await po.sendPrompt("tc=execute-sql-1");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   let files: string[] = [];
   await expect(async () => {
@@ -52,7 +47,7 @@ testSkipIfWindows("supabase migrations", async ({ po }) => {
 
   // Send a prompt that triggers a migration
   await po.sendPrompt("tc=execute-sql-no-description");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   await expect(async () => {
     // Check that one migration file was created
@@ -76,33 +71,28 @@ testSkipIfWindows("supabase migrations with native git", async ({ po }) => {
 
   // Connect to Supabase
   await po.page.getByText("Set up supabase").click();
-  await po.appManagement.clickConnectSupabaseButton();
-  await po.navigation.clickBackButton();
+  await po.clickConnectSupabaseButton();
+  await po.clickBackButton();
 
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const migrationsDir = path.join(appPath, "supabase", "migrations");
 
   // --- SCENARIO 1: OFF BY DEFAULT ---
   await po.sendPrompt("tc=execute-sql-1");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   expect(fs.existsSync(migrationsDir)).toBe(false);
 
   // --- SCENARIO 2: TOGGLE ON ---
   // Go to settings to find the Supabase integration
-  await po.navigation.goToSettingsTab();
-  const migrationsSwitch = po.page.getByRole("switch", {
-    name: "Write SQL migration files",
-  });
-  await expect(migrationsSwitch).toBeVisible({ timeout: Timeout.MEDIUM });
+  await po.goToSettingsTab();
+  const migrationsSwitch = po.page.locator("#supabase-migrations");
   await migrationsSwitch.click();
-  // Wait for the setting to be persisted
-  await expect(migrationsSwitch).toBeChecked();
-  await po.navigation.goToChatTab();
+  await po.goToChatTab();
 
   // Send a prompt that triggers a migration
   await po.sendPrompt("tc=execute-sql-1");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   let files: string[] = [];
   await expect(async () => {
@@ -125,7 +115,7 @@ testSkipIfWindows("supabase migrations with native git", async ({ po }) => {
 
   // Send a prompt that triggers a migration
   await po.sendPrompt("tc=execute-sql-no-description");
-  await po.chatActions.waitForChatCompletion();
+  await po.waitForChatCompletion();
 
   await expect(async () => {
     // Check that one migration file was created

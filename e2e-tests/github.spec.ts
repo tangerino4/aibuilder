@@ -5,7 +5,7 @@ test("should connect to GitHub using device flow", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   // Wait for device flow to start and show the code
@@ -24,7 +24,7 @@ test("create and sync to new repo", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   // Verify "Create new repo" is selected by default
@@ -61,7 +61,7 @@ test("create and sync to new repo - custom branch", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   await po.githubConnector.fillCreateRepoName("test-new-repo-custom");
@@ -84,45 +84,11 @@ test("create and sync to new repo - custom branch", async ({ po }) => {
   });
 });
 
-test("create repo with spaces in name - should normalize to hyphens", async ({
-  po,
-}) => {
-  await po.setUp();
-  await po.sendPrompt("tc=basic");
-
-  await po.appManagement.getTitleBarAppNameButton().click();
-  await po.githubConnector.connect();
-
-  // Enter a repo name with spaces - GitHub normalizes these to hyphens
-  await po.githubConnector.fillCreateRepoName("my new repo");
-
-  // Wait for availability check
-  await po.page.waitForSelector("text=Repository name is available!", {
-    timeout: 5000,
-  });
-
-  // Click create repo button
-  await po.githubConnector.clickCreateRepoButton();
-
-  // Verify the connected repo shows the normalized name (with hyphens, not spaces)
-  await expect(po.page.locator("text=testuser/my-new-repo")).toBeVisible();
-
-  // Sync to GitHub
-  await po.githubConnector.clickSyncToGithubButton();
-
-  // Verify the push was received with the normalized repo name
-  await po.githubConnector.verifyPushEvent({
-    repo: "my-new-repo",
-    branch: "main",
-    operation: "create",
-  });
-});
-
 test("disconnect from repo", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   await po.githubConnector.fillCreateRepoName("test-new-repo-disconnect");
@@ -139,7 +105,7 @@ test("create and sync to existing repo", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   await po.githubConnector.getConnectToExistingRepoModeButton().click();
@@ -158,7 +124,7 @@ test("create and sync to existing repo - custom branch", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
 
   await po.githubConnector.getConnectToExistingRepoModeButton().click();
@@ -182,19 +148,19 @@ test("github clear integration settings", async ({ po }) => {
   await po.setUp({ autoApprove: true });
   await po.sendPrompt("tc=basic");
 
-  await po.appManagement.getTitleBarAppNameButton().click();
+  await po.getTitleBarAppNameButton().click();
   await po.githubConnector.connect();
   await expect(po.githubConnector.getCreateNewRepoModeButton()).toBeVisible();
 
   // Capture settings before disconnecting
 
-  await po.appManagement.clickOpenInChatButton();
+  await po.clickOpenInChatButton();
   // Make sure we are committing so that githubUser.email is getting set.
   await po.sendPrompt("tc=write-index");
-  const beforeSettings = po.settings.recordSettings();
+  const beforeSettings = po.recordSettings();
 
   // Navigate to settings
-  await po.navigation.goToSettingsTab();
+  await po.goToSettingsTab();
 
   // Verify the "Disconnect from GitHub" button is visible (meaning we're connected)
   const disconnectButton = po.page.getByRole("button", {
@@ -208,5 +174,5 @@ test("github clear integration settings", async ({ po }) => {
   await expect(disconnectButton).not.toBeVisible();
 
   // Snapshot only the settings that changed (GitHub token/user removed)
-  po.settings.snapshotSettingsDelta(beforeSettings);
+  po.snapshotSettingsDelta(beforeSettings);
 });

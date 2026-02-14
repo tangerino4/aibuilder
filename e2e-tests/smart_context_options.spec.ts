@@ -6,15 +6,15 @@ test("switching smart context mode saves the right setting", async ({ po }) => {
     location: "home-chat-input-container",
   });
 
-  const beforeSettings1 = po.settings.recordSettings();
+  const beforeSettings1 = po.recordSettings();
   await proModesDialog.setSmartContextMode("balanced");
-  po.settings.snapshotSettingsDelta(beforeSettings1);
+  po.snapshotSettingsDelta(beforeSettings1);
 
-  const beforeSettings2 = po.settings.recordSettings();
+  const beforeSettings2 = po.recordSettings();
   await proModesDialog.setSmartContextMode("off");
-  po.settings.snapshotSettingsDelta(beforeSettings2);
+  po.snapshotSettingsDelta(beforeSettings2);
 
-  const beforeSettings3 = po.settings.recordSettings();
+  const beforeSettings3 = po.recordSettings();
   await proModesDialog.setSmartContextMode("deep");
-  po.settings.snapshotSettingsDelta(beforeSettings3);
+  po.snapshotSettingsDelta(beforeSettings3);
 });

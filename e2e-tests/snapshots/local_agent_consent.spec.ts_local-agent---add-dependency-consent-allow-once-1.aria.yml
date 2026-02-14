@@ -1,40 +1,27 @@
 - paragraph: /Generate an AI_RULES\.md file for this app\. Describe the tech stack in 5-\d+ bullet points and describe clear rules about what libraries to use for what\./
-- button "file1.txt file1.txt Edit":
+- img
+- text: file1.txt
+- button "Edit":
   - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
+- img
+- text: file1.txt
 - paragraph: More EOM
-- button "Copy":
+- button:
   - img
-- img
-- text: Approved
-- img
-- text: claude-opus-4-5
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
+- button "Request ID":
   - img
-  - text: ""
 - paragraph: tc=local-agent/add-dependency
 - paragraph: I'll add a dependency to your project.
 - img
-- text: Add Packages Do you want to install these packages? @dyad-sh/supabase-management-js Make sure these packages are what you want.
+- text: Do you want to install these packages? @dyad-sh/supabase-management-js Make sure these packages are what you want.
 - paragraph: Dependency added done.
-- button "Copy":
+- button:
   - img
-- img
-- text: claude-opus-4-5
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
+- button "Request ID":
   - img
-  - text: ""
-- button "Undo":
-  - img
-  - text: ""
 - button "Retry":
   - img
-  - text: ""

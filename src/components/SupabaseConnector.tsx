@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 import { Label } from "@/components/ui/label";
@@ -38,19 +37,11 @@ import connectSupabaseDark from "../../assets/supabase/connect-supabase-dark.svg
 // @ts-ignore
 import connectSupabaseLight from "../../assets/supabase/connect-supabase-light.svg";
 
-import { ExternalLink, Info, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { getErrorMessage } from "@/lib/errors";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
+import { ExternalLink, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { isSupabaseConnected } from "@/lib/schemas";
 
 export function SupabaseConnector({ appId }: { appId: number }) {
-  const { t } = useTranslation(["home", "common"]);
   const { settings, refreshSettings } = useSettings();
   const { app, refreshApp } = useLoadApp(appId);
   const { lastDeepLink, clearLastDeepLink } = useDeepLink();
@@ -70,7 +61,6 @@ export function SupabaseConnector({ appId }: { appId: number }) {
     isFetchingProjects,
     projectsError,
     isLoadingBranches,
-    branchesError,
     isSettingAppProject,
     refetchOrganizations,
     refetchProjects,
@@ -103,21 +93,17 @@ export function SupabaseConnector({ appId }: { appId: number }) {
         (p) => p.id === projectId && p.organizationSlug === organizationSlug,
       );
       if (!project) {
-        throw new Error(t("integrations.supabase.projectNotFound"));
+        throw new Error("Project not found");
       }
       await setAppProject({
         projectId,
         appId,
         organizationSlug,
       });
-      toast.success(t("integrations.supabase.projectConnected"));
+      toast.success("Project connected to app successfully");
       await refreshApp();
     } catch (error) {
-      toast.error(
-        t("integrations.supabase.failedConnectProject", {
-          error: String(error),
-        }),
-      );
+      toast.error("Failed to connect project to app: " + error);
     }
   };
 
@@ -159,20 +145,20 @@ export function SupabaseConnector({ appId }: { appId: number }) {
   const handleUnsetProject = async () => {
     try {
       await unsetAppProject(appId);
-      toast.success(t("integrations.supabase.disconnectProject"));
+      toast.success("Project disconnected from app successfully");
       await refreshApp();
     } catch (error) {
       console.error("Failed to disconnect project:", error);
-      toast.error(t("integrations.supabase.failedDisconnectProject"));
+      toast.error("Failed to disconnect project from app");
     }
   };
 
   const handleDeleteOrganization = async (organizationSlug: string) => {
     try {
       await deleteOrganization({ organizationSlug });
-      toast.success(t("integrations.supabase.orgDisconnected"));
-    } catch {
-      toast.error(t("integrations.supabase.failedDisconnect"));
+      toast.success("Organization disconnected successfully");
+    } catch (error) {
+      toast.error("Failed to disconnect organization: " + error);
     }
   };
 
@@ -182,7 +168,7 @@ export function SupabaseConnector({ appId }: { appId: number }) {
       <Card className="mt-1">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
-            {t("integrations.supabase.project")}{" "}
+            Supabase Project{" "}
             <Button
               variant="outline"
               onClick={() => {
@@ -190,18 +176,22 @@ export function SupabaseConnector({ appId }: { appId: number }) {
                   `https://supabase.com/dashboard/project/${app.supabaseProjectId}`,
                 );
               }}
-              className="ml-2 px-2 py-1 inline-flex items-center gap-2"
+              className="ml-2 px-2 py-1"
+              style={{ display: "inline-flex", alignItems: "center" }}
+              asChild
             >
-              <img
-                src={isDarkMode ? supabaseLogoDark : supabaseLogoLight}
-                alt="Supabase Logo"
-                style={{ height: 20, width: "auto", marginRight: 4 }}
-              />
-              <ExternalLink className="h-4 w-4" />
+              <div className="flex items-center gap-2">
+                <img
+                  src={isDarkMode ? supabaseLogoDark : supabaseLogoLight}
+                  alt="Supabase Logo"
+                  style={{ height: 20, width: "auto", marginRight: 4 }}
+                />
+                <ExternalLink className="h-4 w-4" />
+              </div>
             </Button>
           </CardTitle>
           <CardDescription className="flex flex-col gap-1.5 text-sm">
-            {t("integrations.supabase.connectedToProject")}{" "}
+            This app is connected to project:{" "}
             <Badge
               variant="secondary"
               className="ml-2 text-base font-bold px-3 py-1"
@@ -213,73 +203,54 @@ export function SupabaseConnector({ appId }: { appId: number }) {
         <CardContent>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="supabase-branch-select">
-                {t("integrations.supabase.databaseBranch")}
-              </Label>
-              {branchesError ? (
-                <Alert>
-                  <Info className="h-4 w-4" />
-                  <AlertDescription>
-                    {getErrorMessage(branchesError)}
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <Select
-                  value={app.supabaseProjectId || ""}
-                  onValueChange={async (supabaseBranchProjectId) => {
-                    try {
-                      const branch = branches.find(
-                        (b) => b.projectRef === supabaseBranchProjectId,
-                      );
-                      if (!branch) {
-                        throw new Error(
-                          t("integrations.supabase.branchNotFound"),
-                        );
-                      }
-                      // Keep the same organizationSlug from the app
-                      await setAppProject({
-                        projectId: branch.projectRef,
-                        parentProjectId: branch.parentProjectRef,
-                        appId,
-                        organizationSlug: app.supabaseOrganizationSlug,
-                      });
-                      toast.success(t("integrations.supabase.branchSelected"));
-                      await refreshApp();
-                    } catch (error) {
-                      toast.error(
-                        t("integrations.supabase.failedSetBranch", {
-                          error: String(error),
-                        }),
-                      );
+              <Label htmlFor="supabase-branch-select">Database Branch</Label>
+              <Select
+                value={app.supabaseProjectId || ""}
+                onValueChange={async (supabaseBranchProjectId) => {
+                  try {
+                    const branch = branches.find(
+                      (b) => b.projectRef === supabaseBranchProjectId,
+                    );
+                    if (!branch) {
+                      throw new Error("Branch not found");
                     }
-                  }}
-                  disabled={isLoadingBranches || isSettingAppProject}
+                    // Keep the same organizationSlug from the app
+                    await setAppProject({
+                      projectId: branch.projectRef,
+                      parentProjectId: branch.parentProjectRef,
+                      appId,
+                      organizationSlug: app.supabaseOrganizationSlug,
+                    });
+                    toast.success("Branch selected");
+                    await refreshApp();
+                  } catch (error) {
+                    toast.error("Failed to set branch: " + error);
+                  }
+                }}
+                disabled={isLoadingBranches || isSettingAppProject}
+              >
+                <SelectTrigger
+                  id="supabase-branch-select"
+                  data-testid="supabase-branch-select"
                 >
-                  <SelectTrigger
-                    id="supabase-branch-select"
-                    data-testid="supabase-branch-select"
-                  >
-                    <SelectValue
-                      placeholder={t("integrations.supabase.selectBranch")}
-                    />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {branches.map((branch) => (
-                      <SelectItem
-                        key={branch.projectRef}
-                        value={branch.projectRef}
-                      >
-                        {branch.name}
-                        {branch.isDefault && " (Default)"}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+                  <SelectValue placeholder="Select a branch" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branches.map((branch) => (
+                    <SelectItem
+                      key={branch.projectRef}
+                      value={branch.projectRef}
+                    >
+                      {branch.name}
+                      {branch.isDefault && " (Default)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <Button variant="destructive" onClick={handleUnsetProject}>
-              {t("integrations.supabase.disconnectProject")}
+              Disconnect Project
             </Button>
           </div>
         </CardContent>
@@ -299,27 +270,19 @@ export function SupabaseConnector({ appId }: { appId: number }) {
       <Card className="mt-1">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
-            {t("integrations.supabase.projects")}
+            Supabase Projects
             <div className="flex items-center gap-2">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => refetchProjects()}
-                      disabled={isFetchingProjects}
-                    />
-                  }
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${isFetchingProjects ? "animate-spin" : ""}`}
-                  />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t("integrations.supabase.refreshProjects")}
-                </TooltipContent>
-              </Tooltip>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={() => refetchProjects()}
+                disabled={isFetchingProjects}
+                title="Refresh projects"
+              >
+                <RefreshCw
+                  className={`h-4 w-4 ${isFetchingProjects ? "animate-spin" : ""}`}
+                />
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -327,12 +290,12 @@ export function SupabaseConnector({ appId }: { appId: number }) {
                 className="gap-1"
               >
                 <Plus className="h-4 w-4" />
-                {t("integrations.supabase.addOrganization")}
+                Add Organization
               </Button>
             </div>
           </CardTitle>
           <CardDescription>
-            {t("integrations.supabase.selectProjectDescription")}
+            Select a Supabase project to connect to this app
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -343,24 +306,20 @@ export function SupabaseConnector({ appId }: { appId: number }) {
             </div>
           ) : projectsError ? (
             <div className="text-red-500">
-              {t("integrations.supabase.errorLoadingProjects", {
-                message: projectsError.message,
-              })}
+              Error loading projects: {projectsError.message}
               <Button
                 variant="outline"
                 className="mt-2"
                 onClick={() => refetchProjects()}
               >
-                {t("common:retry")}
+                Retry
               </Button>
             </div>
           ) : (
             <div className="space-y-4">
               {/* Connected organizations list */}
               <div className="space-y-2">
-                <Label>
-                  {t("integrations.supabase.connectedOrganizations")}
-                </Label>
+                <Label>Connected Organizations</Label>
                 <div className="space-y-1">
                   {organizations.map((org) => (
                     <div
@@ -378,26 +337,18 @@ export function SupabaseConnector({ appId }: { appId: number }) {
                           </span>
                         )}
                       </div>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2 text-muted-foreground hover:text-destructive shrink-0"
-                              onClick={() =>
-                                handleDeleteOrganization(org.organizationSlug)
-                              }
-                            />
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5 mr-1" />
-                          <span className="text-xs">Disconnect</span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t("integrations.supabase.disconnectOrganization")}
-                        </TooltipContent>
-                      </Tooltip>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-muted-foreground hover:text-destructive shrink-0"
+                        onClick={() =>
+                          handleDeleteOrganization(org.organizationSlug)
+                        }
+                        title="Disconnect organization"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 mr-1" />
+                        <span className="text-xs">Disconnect</span>
+                      </Button>
                     </div>
                   ))}
                 </div>
@@ -405,19 +356,17 @@ export function SupabaseConnector({ appId }: { appId: number }) {
 
               {projects.length === 0 ? (
                 <p className="text-sm text-gray-500">
-                  {t("integrations.supabase.noProjectsFound")}
+                  No projects found in your connected Supabase organizations.
                 </p>
               ) : (
                 <div className="space-y-2">
                   <Label htmlFor="project-select">Project</Label>
                   <Select
                     value={currentProjectValue}
-                    onValueChange={(v) => v && handleProjectSelect(v)}
+                    onValueChange={handleProjectSelect}
                   >
                     <SelectTrigger id="project-select">
-                      <SelectValue
-                        placeholder={t("integrations.supabase.selectAProject")}
-                      />
+                      <SelectValue placeholder="Select a project" />
                     </SelectTrigger>
                     <SelectContent>
                       {Object.entries(groupedProjects).map(

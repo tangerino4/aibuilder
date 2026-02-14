@@ -1,17 +1,15 @@
 import type React from "react";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Search } from "lucide-react";
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Search,
+  Loader,
+  CircleX,
+} from "lucide-react";
 import { CodeHighlight } from "./CodeHighlight";
 import { CustomTagState } from "./stateTypes";
-import {
-  DyadCard,
-  DyadCardHeader,
-  DyadBadge,
-  DyadExpandIcon,
-  DyadStateIndicator,
-  DyadCardContent,
-} from "./DyadCardPrimitives";
 
 interface DyadGrepProps {
   children?: ReactNode;
@@ -23,8 +21,6 @@ interface DyadGrepProps {
       exclude?: string;
       "case-sensitive"?: string;
       count?: string;
-      total?: string;
-      truncated?: string;
     };
   };
 }
@@ -32,18 +28,20 @@ interface DyadGrepProps {
 export const DyadGrep: React.FC<DyadGrepProps> = ({ children, node }) => {
   const [isContentVisible, setIsContentVisible] = useState(false);
 
+  // State handling
   const state = node?.properties?.state as CustomTagState;
   const inProgress = state === "pending";
   const aborted = state === "aborted";
 
+  // Get properties from node
   const query = node?.properties?.query || "";
   const includePattern = node?.properties?.include || "";
   const excludePattern = node?.properties?.exclude || "";
   const caseSensitive = node?.properties?.["case-sensitive"] === "true";
   const count = node?.properties?.count || "";
-  const total = node?.properties?.total || "";
-  const truncated = node?.properties?.truncated === "true";
+  const hasResults = count !== "" && count !== "0";
 
+  // Build description
   let description = `"${query}"`;
   if (includePattern) {
     description += ` in ${includePattern}`;
@@ -55,45 +53,68 @@ export const DyadGrep: React.FC<DyadGrepProps> = ({ children, node }) => {
     description += " (case-sensitive)";
   }
 
+  // Build result summary
   const resultSummary = count
-    ? truncated && total
-      ? `${count} of ${total} matches`
-      : `${count} match${count === "1" ? "" : "es"}`
+    ? `${count} match${count === "1" ? "" : "es"}`
     : "";
 
+  // Dynamic border styling
+  const borderClass = inProgress
+    ? "border-(--primary)"
+    : aborted
+      ? "border-red-500"
+      : "border-(--primary)/30";
+
   return (
-    <DyadCard
-      state={state}
-      accentColor="violet"
-      onClick={() => setIsContentVisible(!isContentVisible)}
-      isExpanded={isContentVisible}
+    <div
       data-testid="dyad-grep"
+      className={`bg-(--background-lightest) hover:bg-(--background-lighter) rounded-lg px-4 py-2 border my-2 cursor-pointer ${borderClass}`}
+      onClick={() => setIsContentVisible(!isContentVisible)}
     >
-      <DyadCardHeader icon={<Search size={15} />} accentColor="violet">
-        <DyadBadge color="violet">GREP</DyadBadge>
-        <span className="font-medium text-sm text-foreground truncate">
-          {description}
-        </span>
-        {resultSummary && (
-          <span className="text-xs text-muted-foreground shrink-0">
-            ({resultSummary})
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Search size={16} className="text-(--primary)" />
+          <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">
+            <span className="font-bold mr-2 outline-2 outline-(--primary)/20 bg-(--primary)/10 text-(--primary) rounded-md px-1">
+              GREP
+            </span>
+            {description}
+            {resultSummary && (
+              <span className="ml-2 text-gray-500">({resultSummary})</span>
+            )}
           </span>
-        )}
-        {inProgress && (
-          <DyadStateIndicator state="pending" pendingLabel="Searching..." />
-        )}
-        {aborted && (
-          <DyadStateIndicator state="aborted" abortedLabel="Did not finish" />
-        )}
-        <div className="ml-auto">
-          <DyadExpandIcon isExpanded={isContentVisible} />
+          {inProgress && (
+            <div className="flex items-center text-(--primary) text-xs">
+              <Loader size={14} className="mr-1 animate-spin" />
+              <span>Searching...</span>
+            </div>
+          )}
+          {aborted && (
+            <div className="flex items-center text-red-600 text-xs">
+              <CircleX size={14} className="mr-1" />
+              <span>Did not finish</span>
+            </div>
+          )}
         </div>
-      </DyadCardHeader>
-      <DyadCardContent isExpanded={isContentVisible}>
-        <div className="text-xs" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center">
+          {isContentVisible ? (
+            <ChevronsDownUp
+              size={20}
+              className="text-(--primary)/70 hover:text-(--primary)"
+            />
+          ) : (
+            <ChevronsUpDown
+              size={20}
+              className="text-(--primary)/70 hover:text-(--primary)"
+            />
+          )}
+        </div>
+      </div>
+      {isContentVisible && (
+        <div className={`text-xs${hasResults ? " mt-2" : ""}`}>
           <CodeHighlight className="language-log">{children}</CodeHighlight>
         </div>
-      </DyadCardContent>
-    </DyadCard>
+      )}
+    </div>
   );
 };

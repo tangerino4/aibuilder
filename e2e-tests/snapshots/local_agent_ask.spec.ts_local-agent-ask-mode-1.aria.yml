@@ -1,13 +1,12 @@
 - paragraph: /Generate an AI_RULES\.md file for this app\. Describe the tech stack in 5-\d+ bullet points and describe clear rules about what libraries to use for what\./
-- button "file1.txt file1.txt Edit":
+- img
+- text: file1.txt
+- button "Edit":
   - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
+- img
+- text: file1.txt
 - paragraph: More EOM
-- button "Copy":
+- button:
   - img
 - img
 - text: Approved
@@ -15,26 +14,22 @@
 - text: claude-opus-4-5
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
+- button "Request ID":
   - img
-  - text: ""
 - paragraph: tc=local-agent/ask-read-file
 - paragraph: Let me read the file to explain its contents.
 - img
-- text: Read src/App.tsx
+- text: App.tsx Read src/App.tsx
 - paragraph: This is a simple React component that renders a div with the text 'Minimal imported app'. The component is exported as the default export.
-- button "Copy":
+- button:
   - img
 - img
 - text: claude-opus-4-5
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
+- button "Request ID":
   - img
-  - text: ""
 - button "Undo":
   - img
-  - text: ""
 - button "Retry":
   - img
-  - text: ""

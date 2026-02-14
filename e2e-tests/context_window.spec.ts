@@ -11,16 +11,16 @@ testSkipIfWindows("context window", async ({ po }) => {
   await po.sendPrompt("[dump] tc=5");
   await po.snapshotServerDump();
 
-  await po.navigation.goToSettingsTab();
-  const beforeSettings = po.settings.recordSettings();
+  await po.goToSettingsTab();
+  const beforeSettings = po.recordSettings();
   await po.page
-    .getByRole("combobox", { name: "Max Chat Turns in Context" })
+    .getByRole("combobox", { name: "Maximum number of chat turns" })
     .click();
   await po.page.getByRole("option", { name: "Plus (5)" }).click();
 
   // close combobox
   //   await po.page.keyboard.press("Escape");
-  po.settings.snapshotSettingsDelta(beforeSettings);
+  po.snapshotSettingsDelta(beforeSettings);
   await po.page.getByText("Go Back").click();
 
   await po.sendPrompt("[dump] tc=6");

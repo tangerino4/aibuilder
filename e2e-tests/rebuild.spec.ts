@@ -6,19 +6,19 @@ import path from "path";
 testSkipIfWindows("rebuild app", async ({ po }) => {
   await po.setUp({ autoApprove: true });
   await po.sendPrompt("hi");
-  await po.previewPanel.snapshotPreview();
+  await po.snapshotPreview();
 
-  const currentAppPath = await po.appManagement.getCurrentAppPath();
+  const currentAppPath = await po.getCurrentAppPath();
   const testPath = path.join(currentAppPath, "node_modules", "test.txt");
   fs.writeFileSync(testPath, "test");
 
-  await po.previewPanel.clickRebuild();
-  await expect(po.previewPanel.locateLoadingAppPreview()).toBeVisible();
-  await expect(po.previewPanel.locateLoadingAppPreview()).not.toBeVisible({
+  await po.clickRebuild();
+  await expect(po.locateLoadingAppPreview()).toBeVisible();
+  await expect(po.locateLoadingAppPreview()).not.toBeVisible({
     timeout: Timeout.LONG,
   });
 
   // Check that the file is removed with the rebuild
   expect(fs.existsSync(testPath)).toBe(false);
-  await po.previewPanel.snapshotPreview();
+  await po.snapshotPreview();
 });

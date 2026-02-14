@@ -7,17 +7,16 @@ import "@/components/chat/monaco";
 import { ipc } from "@/ipc/types";
 import { showError, showSuccess, showWarning } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSettings } from "@/hooks/useSettings";
 import { useCheckProblems } from "@/hooks/useCheckProblems";
 import { getLanguage } from "@/utils/get_language";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import { useTranslation } from "react-i18next";
 
 interface FileEditorProps {
   appId: number | null;
@@ -38,7 +37,6 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({
   onSave,
   isSaving,
 }) => {
-  const { t } = useTranslation("home");
   const segments = path.split("/").filter(Boolean);
 
   return (
@@ -61,24 +59,20 @@ const Breadcrumb: React.FC<BreadcrumbProps> = ({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 ml-2">
           <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={onSave}
-                  disabled={!hasUnsavedChanges || isSaving}
-                  className="h-6 w-6 p-0"
-                  data-testid="save-file-button"
-                />
-              }
-            >
-              <Save size={12} />
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onSave}
+                disabled={!hasUnsavedChanges || isSaving}
+                className="h-6 w-6 p-0"
+                data-testid="save-file-button"
+              >
+                <Save size={12} />
+              </Button>
             </TooltipTrigger>
             <TooltipContent>
-              {hasUnsavedChanges
-                ? t("preview.saveChanges")
-                : t("preview.noUnsavedChanges")}
+              {hasUnsavedChanges ? "Save changes" : "No unsaved changes"}
             </TooltipContent>
           </Tooltip>
           {hasUnsavedChanges && (
@@ -99,7 +93,6 @@ export const FileEditor = ({
   filePath,
   initialLine = null,
 }: FileEditorProps) => {
-  const { t } = useTranslation("home");
   const { content, loading, error } = useLoadAppFile(appId, filePath);
   const { theme } = useTheme();
   const [value, setValue] = useState<string | undefined>(undefined);
@@ -211,7 +204,7 @@ export const FileEditor = ({
       if (warning) {
         showWarning(warning);
       } else {
-        showSuccess(t("preview.fileSaved"));
+        showSuccess("File saved");
       }
 
       originalValueRef.current = currentValueRef.current;
@@ -236,7 +229,7 @@ export const FileEditor = ({
   }, [initialLine, filePath, content, navigateToLine]);
 
   if (loading) {
-    return <div className="p-4">{t("preview.loadingFileContent")}</div>;
+    return <div className="p-4">Loading file content...</div>;
   }
 
   if (error) {
@@ -244,9 +237,7 @@ export const FileEditor = ({
   }
 
   if (!content) {
-    return (
-      <div className="p-4 text-gray-500">{t("preview.noContentAvailable")}</div>
-    );
+    return <div className="p-4 text-gray-500">No content available</div>;
   }
 
   return (

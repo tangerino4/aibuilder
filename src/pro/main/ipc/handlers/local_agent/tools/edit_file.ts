@@ -142,8 +142,8 @@ export const editFileTool: ToolDefinition<z.infer<typeof editFileSchema>> = {
   defaultConsent: "always",
   modifiesState: true,
 
-  // Requires Dyad Pro engine API
-  isEnabled: (ctx) => ctx.isDyadPro,
+  // Disable in Basic Agent mode (free tier) - requires engine
+  isEnabled: (ctx) => !ctx.isBasicAgentMode,
 
   getConsentPreview: (args) => `Edit ${args.path}`,
 

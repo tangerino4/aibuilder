@@ -7,7 +7,7 @@ testSkipIfWindows("refresh app", async ({ po }) => {
 
   // Drop the document.body inside the contentFrame to make
   // sure refresh works.
-  await po.previewPanel
+  await po
     .getPreviewIframeElement()
     .contentFrame()
     .locator("body")
@@ -15,8 +15,8 @@ testSkipIfWindows("refresh app", async ({ po }) => {
       body.remove();
     });
 
-  await po.previewPanel.clickPreviewRefresh();
-  await po.previewPanel.snapshotPreview();
+  await po.clickPreviewRefresh();
+  await po.snapshotPreview();
 });
 
 testSkipIfWindows("refresh preserves current route", async ({ po }) => {
@@ -26,18 +26,15 @@ testSkipIfWindows("refresh preserves current route", async ({ po }) => {
   await po.sendPrompt("tc=multi-page");
 
   // Wait for the preview iframe to be visible and loaded
-  await po.previewPanel.expectPreviewIframeIsVisible();
+  await po.expectPreviewIframeIsVisible();
 
   // Wait for the Home Page content to be visible in the iframe
   await expect(
-    po.previewPanel
-      .getPreviewIframeElement()
-      .contentFrame()
-      .getByText("Home Page"),
+    po.getPreviewIframeElement().contentFrame().getByText("Home Page"),
   ).toBeVisible({ timeout: Timeout.LONG });
 
   // Click on the navigation link to go to /about (realistic user behavior)
-  await po.previewPanel
+  await po
     .getPreviewIframeElement()
     .contentFrame()
     .getByText("Go to About Page")
@@ -45,21 +42,15 @@ testSkipIfWindows("refresh preserves current route", async ({ po }) => {
 
   // Wait for the About Page content to be visible
   await expect(
-    po.previewPanel
-      .getPreviewIframeElement()
-      .contentFrame()
-      .getByText("About Page"),
+    po.getPreviewIframeElement().contentFrame().getByText("About Page"),
   ).toBeVisible({ timeout: Timeout.MEDIUM });
 
   // Click refresh
-  await po.previewPanel.clickPreviewRefresh();
+  await po.clickPreviewRefresh();
 
   // Verify the route is preserved after refresh - About Page should still be visible
   await expect(
-    po.previewPanel
-      .getPreviewIframeElement()
-      .contentFrame()
-      .getByText("About Page"),
+    po.getPreviewIframeElement().contentFrame().getByText("About Page"),
   ).toBeVisible({ timeout: Timeout.MEDIUM });
 
   // Wait to see if the page stays on About Page (reproducing local issue with HMR)
@@ -68,13 +59,13 @@ testSkipIfWindows("refresh preserves current route", async ({ po }) => {
   // Verify it's STILL on About Page after waiting - check that About Page heading is visible
   // and the Home Page heading is not (use getByRole to match the heading, not the link text)
   await expect(
-    po.previewPanel
+    po
       .getPreviewIframeElement()
       .contentFrame()
       .getByRole("heading", { name: "About Page" }),
   ).toBeVisible({ timeout: Timeout.MEDIUM });
   await expect(
-    po.previewPanel
+    po
       .getPreviewIframeElement()
       .contentFrame()
       .getByRole("heading", { name: "Home Page" }),
@@ -90,14 +81,11 @@ testSkipIfWindows(
     await po.sendPrompt("tc=multi-page");
 
     // Wait for the preview iframe to be visible and loaded
-    await po.previewPanel.expectPreviewIframeIsVisible();
+    await po.expectPreviewIframeIsVisible();
 
     // Wait for the Home Page content to be visible in the iframe
     await expect(
-      po.previewPanel
-        .getPreviewIframeElement()
-        .contentFrame()
-        .getByText("Home Page"),
+      po.getPreviewIframeElement().contentFrame().getByText("Home Page"),
     ).toBeVisible({ timeout: Timeout.LONG });
 
     // Verify back button is disabled initially (no history)
@@ -106,7 +94,7 @@ testSkipIfWindows(
     ).toBeDisabled();
 
     // Click on the navigation link to go to /about
-    await po.previewPanel
+    await po
       .getPreviewIframeElement()
       .contentFrame()
       .getByText("Go to About Page")
@@ -114,7 +102,7 @@ testSkipIfWindows(
 
     // Wait for the About Page content to be visible
     await expect(
-      po.previewPanel
+      po
         .getPreviewIframeElement()
         .contentFrame()
         .getByRole("heading", { name: "About Page" }),
@@ -126,11 +114,11 @@ testSkipIfWindows(
     ).toBeEnabled();
 
     // Click back button to go back to Home Page
-    await po.previewPanel.clickPreviewNavigateBack();
+    await po.clickPreviewNavigateBack();
 
     // Verify we're back on Home Page
     await expect(
-      po.previewPanel
+      po
         .getPreviewIframeElement()
         .contentFrame()
         .getByRole("heading", { name: "Home Page" }),
@@ -142,39 +130,14 @@ testSkipIfWindows(
     ).toBeEnabled();
 
     // Click forward button to go back to About Page
-    await po.previewPanel.clickPreviewNavigateForward();
+    await po.clickPreviewNavigateForward();
 
     // Verify we're on About Page again
     await expect(
-      po.previewPanel
+      po
         .getPreviewIframeElement()
         .contentFrame()
         .getByRole("heading", { name: "About Page" }),
     ).toBeVisible({ timeout: Timeout.MEDIUM });
-  },
-);
-
-testSkipIfWindows(
-  "spa navigation inside iframe does not change iframe src attribute",
-  async ({ po }) => {
-    await po.setUp({ autoApprove: true });
-    await po.sendPrompt("tc=multi-page");
-
-    await po.previewPanel.expectPreviewIframeIsVisible();
-
-    const iframe = po.previewPanel.getPreviewIframeElement();
-    await expect(
-      iframe.contentFrame().getByRole("heading", { name: "Home Page" }),
-    ).toBeVisible({ timeout: Timeout.LONG });
-
-    const srcBeforeNavigation = await iframe.getAttribute("src");
-
-    await iframe.contentFrame().getByText("Go to About Page").click();
-    await expect(
-      iframe.contentFrame().getByRole("heading", { name: "About Page" }),
-    ).toBeVisible({ timeout: Timeout.MEDIUM });
-
-    const srcAfterNavigation = await iframe.getAttribute("src");
-    expect(srcAfterNavigation).toBe(srcBeforeNavigation);
   },
 );

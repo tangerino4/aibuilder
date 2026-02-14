@@ -2,7 +2,9 @@
 // Used by the CI workflow's merge-reports job
 
 const fs = require("fs");
-const path = require("path");
+
+// Expected number of shards per OS
+const EXPECTED_SHARDS_PER_OS = 4;
 
 // Strip ANSI escape codes from terminal output
 function stripAnsi(str) {
@@ -25,123 +27,29 @@ function ensureOsBucket(resultsByOs, os) {
   }
 }
 
-function collectBlobFiles(dir) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  const files = [];
-
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-
-    if (entry.isDirectory()) {
-      files.push(...collectBlobFiles(fullPath));
-    } else {
-      files.push(fullPath);
-    }
-  }
-
-  return files;
-}
-
-function detectOsFromPath(p) {
-  if (p.includes("darwin") || p.includes("macos")) {
-    return "macOS";
-  }
-  if (p.includes("win32") || p.includes("windows")) {
-    return "Windows";
-  }
-  return null;
-}
-
-function normalizeMetadataOs(rawOs) {
-  const os = (rawOs || "").toLowerCase();
-  if (os.includes("darwin") || os.includes("mac") || os.includes("macos")) {
-    return "macOS";
-  }
-  if (os.includes("win32") || os.includes("windows")) {
-    return "Windows";
-  }
-  return null;
-}
-
-function parseShardMetadata(filePath) {
-  const normalizedPath = filePath.toLowerCase();
-  // Example: _playwright-shard-metadata-macos-shard-1-of-4.json
-  const metadataMatch = normalizedPath.match(
-    /_playwright-shard-metadata-([a-z0-9_-]+)-shard-(\d+)-of-(\d+)\.json$/,
-  );
-  if (metadataMatch) {
-    return {
-      os: normalizeMetadataOs(metadataMatch[1]),
-      shard: Number(metadataMatch[2]),
-      total: Number(metadataMatch[3]),
-    };
-  }
-
-  const shardMatch = normalizedPath.match(/shard-(\d+)-of-(\d+)/);
-  if (!shardMatch) return null;
-
-  return {
-    os: detectOsFromPath(normalizedPath),
-    shard: Number(shardMatch[1]),
-    total: Number(shardMatch[2]),
-  };
-}
-
-// Check if any shards are missing based on blob report file metadata.
-// We can't identify WHICH shards are missing, only that some are missing by counting shard IDs per OS.
+// Check if any shards are missing based on blob report file counts.
+// Blob files are named report-${platform}-${timestamp}.zip (e.g., report-darwin-2024-01-01T12-00-00-000Z.zip)
+// We can't identify WHICH shards are missing, only that some are missing by counting files per OS.
 function detectMissingShards(blobFiles) {
-  const shardStateByOs = {
-    macOS: { found: new Set(), expected: 0 },
-    Windows: { found: new Set(), expected: 0 },
-  };
+  let macosCount = 0;
+  let windowsCount = 0;
 
   for (const file of blobFiles) {
-    const normalizedPath = file.toLowerCase();
-    const os = detectOsFromPath(normalizedPath);
-    if (!os) continue;
-
-    const parsed = parseShardMetadata(file);
-    if (!parsed || !parsed.total || !parsed.os) {
-      const state = shardStateByOs[os];
-      // Fall back to file-counting behavior if metadata isn't available.
-      state.found.add(state.found.size + 1);
-      continue;
-    }
-
-    const state = shardStateByOs[parsed.os];
-    if (!Number.isNaN(parsed.shard) && parsed.shard > 0) {
-      state.found.add(parsed.shard);
-    }
-    if (!Number.isNaN(parsed.total) && parsed.total > state.expected) {
-      state.expected = parsed.total;
+    // Blob files are named: report-darwin-*.zip or report-win32-*.zip
+    if (file.includes("darwin")) {
+      macosCount++;
+    } else if (file.includes("win32")) {
+      windowsCount++;
     }
   }
 
-  for (const state of Object.values(shardStateByOs)) {
-    if (state.expected === 0) {
-      state.expected = state.found.size;
-    }
-  }
-
-  const macosFound = shardStateByOs.macOS.found.size;
-  const windowsFound = shardStateByOs.Windows.found.size;
-  const macosExpected = shardStateByOs.macOS.expected;
-  const windowsExpected = shardStateByOs.Windows.expected;
-  const macosMissing = Math.max(0, macosExpected - macosFound);
-  const windowsMissing = Math.max(0, windowsExpected - windowsFound);
+  const macosMissing = Math.max(0, EXPECTED_SHARDS_PER_OS - macosCount);
+  const windowsMissing = Math.max(0, EXPECTED_SHARDS_PER_OS - windowsCount);
 
   return {
     counts: {
-      macos: {
-        found: macosFound,
-        expected: macosExpected,
-        missing: macosMissing,
-      },
-      windows: {
-        found: windowsFound,
-        expected: windowsExpected,
-        missing: windowsMissing,
-      },
+      macos: { found: macosCount, missing: macosMissing },
+      windows: { found: windowsCount, missing: windowsMissing },
     },
     hasMissing: macosMissing > 0 || windowsMissing > 0,
   };
@@ -160,6 +68,14 @@ function parseTestTitle(fullTitle) {
   }
 
   return { specFile, testName };
+}
+
+// Generate copy-paste command for updating snapshots
+function generateUpdateCommand(fullTitle) {
+  const { specFile, testName } = parseTestTitle(fullTitle);
+  // Escape special characters in testName for the grep pattern
+  const escapedTestName = testName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return `npm run e2e e2e-tests/${specFile} -- --g="${escapedTestName}" --update-snapshots`;
 }
 
 function detectOperatingSystemsFromReport(report) {
@@ -228,11 +144,9 @@ async function run({ github, context, core }) {
 
   // Identify which OS each blob report came from
   const blobDir = "all-blob-reports";
-  const blobFiles = fs.existsSync(blobDir) ? collectBlobFiles(blobDir) : [];
-  const hasMacOS = blobFiles.some((f) => detectOsFromPath(f.toLowerCase()));
-  const hasWindows = blobFiles.some(
-    (f) => detectOsFromPath(f.toLowerCase()) === "Windows",
-  );
+  const blobFiles = fs.existsSync(blobDir) ? fs.readdirSync(blobDir) : [];
+  const hasMacOS = blobFiles.some((f) => f.includes("darwin"));
+  const hasWindows = blobFiles.some((f) => f.includes("win32"));
 
   // Check for missing shards
   const { counts: shardCounts, hasMissing } = detectMissingShards(blobFiles);
@@ -378,10 +292,10 @@ async function run({ github, context, core }) {
     comment +=
       "Some test shards did not report results. This may indicate CI failures or timeouts.\n\n";
     if (shardCounts.macos.missing > 0) {
-      comment += `- 🍎 **macOS**: found ${shardCounts.macos.found}/${shardCounts.macos.expected} shards (${shardCounts.macos.missing} missing)\n`;
+      comment += `- 🍎 **macOS**: found ${shardCounts.macos.found}/${EXPECTED_SHARDS_PER_OS} shards (${shardCounts.macos.missing} missing)\n`;
     }
     if (shardCounts.windows.missing > 0) {
-      comment += `- 🪟 **Windows**: found ${shardCounts.windows.found}/${shardCounts.windows.expected} shards (${shardCounts.windows.missing} missing)\n`;
+      comment += `- 🪟 **Windows**: found ${shardCounts.windows.found}/${EXPECTED_SHARDS_PER_OS} shards (${shardCounts.windows.missing} missing)\n`;
     }
     comment += "\n";
   }
@@ -452,26 +366,27 @@ async function run({ github, context, core }) {
       comment += "\n";
     }
 
-    // Add macOS copy-paste command section
+    // Add macOS copy-paste commands section
     const macOsFailures = resultsByOs["macOS"]?.failures || [];
     if (macOsFailures.length > 0) {
-      comment += "### 📋 Re-run Failing Tests (macOS)\n\n";
-      comment += "Copy and paste to re-run all failing spec files locally:\n\n";
+      comment += "### 📋 Update Snapshot Commands (macOS)\n\n";
+      comment +=
+        "Copy and paste these commands to update snapshots for failed tests:\n\n";
 
-      // Collect unique spec files from failures
-      const specFiles = [
-        ...new Set(
-          macOsFailures.map((f) => {
-            const { specFile } = parseTestTitle(f.title);
-            return `e2e-tests/${specFile.replace(/[^a-zA-Z0-9._\-/]/g, "")}`;
-          }),
-        ),
-      ];
+      if (macOsFailures.length > 5) {
+        comment += `<details>\n<summary>Show all ${macOsFailures.length} commands</summary>\n\n`;
+      }
 
       comment += "```bash\n";
-      comment += "npm run e2e \\\n";
-      comment += specFiles.map((s) => `  ${s}`).join(" \\\n");
-      comment += "\n```\n\n";
+      for (const f of macOsFailures) {
+        comment += generateUpdateCommand(f.title) + "\n";
+      }
+      comment += "```\n";
+
+      if (macOsFailures.length > 5) {
+        comment += "\n</details>\n";
+      }
+      comment += "\n";
     }
 
     // List flaky tests
@@ -514,19 +429,20 @@ async function run({ github, context, core }) {
       );
 
       if (botComment) {
-        await github.rest.issues.deleteComment({
+        await github.rest.issues.updateComment({
           owner: context.repo.owner,
           repo: context.repo.repo,
           comment_id: botComment.id,
+          body: comment,
+        });
+      } else {
+        await github.rest.issues.createComment({
+          owner: context.repo.owner,
+          repo: context.repo.repo,
+          issue_number: prNumber,
+          body: comment,
         });
       }
-
-      await github.rest.issues.createComment({
-        owner: context.repo.owner,
-        repo: context.repo.repo,
-        issue_number: prNumber,
-        body: comment,
-      });
     } catch (error) {
       // Handle permission errors gracefully (common for fork PRs)
       if (error.status === 403) {

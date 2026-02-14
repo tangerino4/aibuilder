@@ -7,8 +7,6 @@
       "Read(/tmp/**)",
       "Write(/tmp/)",
       "Write(/tmp/**)",
-      "Bash(mkdir)",
-
       "Bash(cat /tmp/*)",
       "Bash(head /tmp/*)",
       "Bash(tail /tmp/*)",
@@ -51,27 +49,10 @@
       "Bash(npm install:*)",
       "Bash(npm update:*)",
       "Bash(npm ls:*)",
-      "Bash(npm view:*)",
       "Bash(DEBUG=pw:browser npm run e2e:*)",
       "Bash(PLAYWRIGHT_HTML_OPEN=never npm run e2e:*)",
       "Bash(DEBUG=pw:browser PLAYWRIGHT_HTML_OPEN=never npm run e2e:*)",
-      "Bash(PLAYWRIGHT_RETRIES=0 PLAYWRIGHT_HTML_OPEN=never npm run e2e:*)",
-      "Bash(PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_RETRIES=0 npm run e2e:*)",
-      "Bash(PLAYWRIGHT_HTML_OPEN=never DEBUG=pw:browser npm run e2e:*)",
-      "Bash(DEBUG=pw:browser PLAYWRIGHT_RETRIES=0 npm run e2e:*)",
-      "Bash(PLAYWRIGHT_RETRIES=0 DEBUG=pw:browser npm run e2e:*)",
-      "Bash(DEBUG=pw:browser PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_RETRIES=0 npm run e2e:*)",
-      "Bash(DEBUG=pw:browser PLAYWRIGHT_RETRIES=0 PLAYWRIGHT_HTML_OPEN=never npm run e2e:*)",
-      "Bash(PLAYWRIGHT_HTML_OPEN=never DEBUG=pw:browser PLAYWRIGHT_RETRIES=0 npm run e2e:*)",
-      "Bash(PLAYWRIGHT_HTML_OPEN=never PLAYWRIGHT_RETRIES=0 DEBUG=pw:browser npm run e2e:*)",
-      "Bash(PLAYWRIGHT_RETRIES=0 DEBUG=pw:browser PLAYWRIGHT_HTML_OPEN=never npm run e2e:*)",
-      "Bash(PLAYWRIGHT_RETRIES=0 PLAYWRIGHT_HTML_OPEN=never DEBUG=pw:browser npm run e2e:*)",
       "Bash(npx playwright show-trace:*)",
-      "Bash(npx playwright test:*)",
-      "Bash(PLAYWRIGHT_HTML_OPEN=never npx playwright test:*)",
-      "Bash(rm -f e2e-tests/screencast-demo.spec.ts)",
-      "Bash(rm -rf e2e-tests/screencast-screenshots)",
-      "Bash(rm -rf test-results/screencast-demo*)",
 
       "Bash(git:*)",
 
@@ -136,6 +117,7 @@
 
       "Bash(chmod:*)",
 
+      "Bash(python3:*)",
       "Bash(pytest:*)",
       "Bash(python -m pytest:*)"
     ]
@@ -170,17 +152,6 @@
         ]
       }
     ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "npm install",
-            "timeout": 60000
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
         "hooks": [
@@ -192,8 +163,5 @@
         ]
       }
     ]
-  },
-  "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   }
 }

@@ -9,11 +9,9 @@ import {
 import { useSettings } from "@/hooks/useSettings";
 import { showError } from "@/lib/toast";
 import { ipc } from "@/ipc/types";
-import { useTranslation } from "react-i18next";
 
 export function RuntimeModeSelector() {
   const { settings, updateSettings } = useSettings();
-  const { t } = useTranslation("settings");
 
   if (!settings) {
     return null;
@@ -34,11 +32,11 @@ export function RuntimeModeSelector() {
       <div className="space-y-1">
         <div className="flex items-center space-x-2">
           <Label className="text-sm font-medium" htmlFor="runtime-mode">
-            {t("general.runtimeMode")}
+            Runtime Mode
           </Label>
           <Select
             value={settings.runtimeMode2 ?? "host"}
-            onValueChange={(v) => v && handleRuntimeModeChange(v)}
+            onValueChange={handleRuntimeModeChange}
           >
             <SelectTrigger className="w-48" id="runtime-mode">
               <SelectValue />
@@ -50,7 +48,8 @@ export function RuntimeModeSelector() {
           </Select>
         </div>
         <div className="text-sm text-gray-500 dark:text-gray-400">
-          {t("general.runtimeModeDescription")}
+          Choose whether to run apps directly on the local machine or in Docker
+          containers
         </div>
       </div>
       {isDockerMode && (

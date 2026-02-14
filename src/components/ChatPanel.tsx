@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useTranslation } from "react-i18next";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   chatMessagesByIdAtom,
@@ -15,11 +14,6 @@ import { VersionPane } from "./chat/VersionPane";
 import { ChatError } from "./chat/ChatError";
 import { FreeAgentQuotaBanner } from "./chat/FreeAgentQuotaBanner";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
 import { ArrowDown } from "lucide-react";
 import { useSettings } from "@/hooks/useSettings";
 import { useFreeAgentQuota } from "@/hooks/useFreeAgentQuota";
@@ -36,7 +30,6 @@ export function ChatPanel({
   isPreviewOpen,
   onTogglePreview,
 }: ChatPanelProps) {
-  const { t } = useTranslation("chat");
   const messagesById = useAtomValue(chatMessagesByIdAtom);
   const setMessagesById = useSetAtom(chatMessagesByIdAtom);
   const [isVersionPaneOpen, setIsVersionPaneOpen] = useState(false);
@@ -51,66 +44,85 @@ export function ChatPanel({
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
-  // Tracks whether the user is at the bottom of the scroll container.
-  // Uses a ref so followOutput can read it without stale closures,
-  // and state for the scroll button UI which needs re-renders.
-  const isAtBottomRef = useRef(true);
+  // Scroll-related state
   const [showScrollButton, setShowScrollButton] = useState(false);
-  // Ref to track previous streaming state for stream-complete scroll
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+
+  // Refs for scroll tracking (both test and Virtuoso modes)
+  const distanceFromBottomRef = useRef<number>(0);
+  const userScrollTimeoutRef = useRef<number | null>(null);
+  // Ref to store cleanup function for Virtuoso scroller event listener
+  const scrollerCleanupRef = useRef<(() => void) | null>(null);
+  // Ref to track previous streaming state
   const prevIsStreamingRef = useRef(false);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+  const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     messagesEndRef.current?.scrollIntoView({ behavior });
-  }, []);
+  };
 
-  // Called by Virtuoso's atBottomStateChange (production) or scroll handler (test mode).
-  // Pure position-based: no timeouts, no debounce.
-  const handleAtBottomChange = useCallback((atBottom: boolean) => {
-    isAtBottomRef.current = atBottom;
-    setShowScrollButton(!atBottom);
-  }, []);
-
-  const handleScrollButtonClick = useCallback(() => {
-    // Optimistically mark as at-bottom so followOutput resumes immediately
-    isAtBottomRef.current = true;
-    setShowScrollButton(false);
+  const handleScrollButtonClick = () => {
     scrollToBottom("smooth");
-  }, [scrollToBottom]);
+  };
 
-  // Scroll to bottom when a new stream starts (user sent a message)
-  const streamCount = chatId ? (streamCountById.get(chatId) ?? 0) : 0;
-  const messages = chatId ? (messagesById.get(chatId) ?? []) : [];
+  // Unified scroll tracking handler for both test and Virtuoso modes
+  const handleScrollTracking = useCallback((container: HTMLElement) => {
+    const distanceFromBottom =
+      container.scrollHeight - (container.scrollTop + container.clientHeight);
+    distanceFromBottomRef.current = distanceFromBottom;
 
-  // Track previous chatId to detect chat switches
-  const prevChatIdRef = useRef<number | undefined>(undefined);
+    const scrollAwayThreshold = 150; // pixels from bottom to consider "scrolled away"
+
+    // User has scrolled away from bottom
+    if (distanceFromBottom > scrollAwayThreshold) {
+      setIsUserScrolling(true);
+      setShowScrollButton(true);
+
+      // Clear existing timeout
+      if (userScrollTimeoutRef.current) {
+        window.clearTimeout(userScrollTimeoutRef.current);
+      }
+
+      // Reset isUserScrolling after 2 seconds
+      userScrollTimeoutRef.current = window.setTimeout(() => {
+        setIsUserScrolling(false);
+      }, 2000);
+    } else {
+      // User is near bottom
+      setIsUserScrolling(false);
+      setShowScrollButton(false);
+    }
+  }, []);
+
+  // Callback to receive scrollerRef from Virtuoso (production mode)
+  // scrollerRef is called with the element on mount and null on unmount
+  const handleScrollerRef = useCallback(
+    (ref: HTMLElement | Window | null) => {
+      // Always cleanup previous listener first
+      if (scrollerCleanupRef.current) {
+        scrollerCleanupRef.current();
+        scrollerCleanupRef.current = null;
+      }
+
+      // If ref is null or window, nothing to attach to
+      if (!ref || ref === window) return;
+
+      const element = ref as HTMLElement;
+      const handleScroll = () => handleScrollTracking(element);
+      element.addEventListener("scroll", handleScroll, { passive: true });
+
+      // Store cleanup function for later invocation
+      scrollerCleanupRef.current = () => {
+        element.removeEventListener("scroll", handleScroll);
+      };
+    },
+    [handleScrollTracking],
+  );
 
   useEffect(() => {
-    const isChatSwitch = prevChatIdRef.current !== chatId;
-    prevChatIdRef.current = chatId;
-
-    isAtBottomRef.current = true;
-    setShowScrollButton(false);
-
-    if (isChatSwitch && messages.length > 0) {
-      // When switching chats with existing messages, wait for Virtuoso to render
-      // then scroll to ensure we're at the bottom
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          scrollToBottom("instant");
-        });
-      });
-    } else if (!isChatSwitch) {
-      // For stream count changes (new message sent), wait for Virtuoso to render
-      // the placeholder message before scrolling
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          scrollToBottom();
-        });
-      });
-    }
-    // Note: if isChatSwitch && messages.length === 0, we don't scroll yet.
-    // The messages will be fetched and this effect will re-run with messages.length > 0.
-  }, [chatId, streamCount, messages.length, scrollToBottom]);
+    const streamCount = chatId ? (streamCountById.get(chatId) ?? 0) : 0;
+    console.log("streamCount - scrolling to bottom", streamCount);
+    scrollToBottom();
+  }, [chatId, chatId ? (streamCountById.get(chatId) ?? 0) : 0]);
 
   const fetchChatMessages = useCallback(async () => {
     if (!chatId) {
@@ -129,15 +141,16 @@ export function ChatPanel({
     fetchChatMessages();
   }, [fetchChatMessages]);
 
+  const messages = chatId ? (messagesById.get(chatId) ?? []) : [];
   const isStreaming = chatId ? (isStreamingById.get(chatId) ?? false) : false;
 
-  // Scroll to bottom when streaming completes to ensure footer content is visible,
-  // but only if the user was following (at bottom) during the stream.
+  // Scroll to bottom when streaming completes to ensure footer content is visible
   useEffect(() => {
     const wasStreaming = prevIsStreamingRef.current;
     prevIsStreamingRef.current = isStreaming;
 
-    if (wasStreaming && !isStreaming && isAtBottomRef.current) {
+    // When streaming transitions from true to false
+    if (wasStreaming && !isStreaming) {
       // Double RAF ensures DOM is fully updated with footer content
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -145,37 +158,55 @@ export function ChatPanel({
         });
       });
     }
-  }, [isStreaming, scrollToBottom]);
+  }, [isStreaming]);
 
-  // Test mode only: Track scroll position to update isAtBottom state.
-  // In production, Virtuoso's atBottomStateChange handles this.
+  // Test mode only: Attach scroll listener to messagesContainerRef
+  // In production mode, handleScrollerRef attaches to Virtuoso's scroller
   useEffect(() => {
-    if (!settings?.isTestMode) return;
+    const isTestMode = settings?.isTestMode;
+    if (!isTestMode) return; // Only for test mode
 
     const container = messagesContainerRef.current;
     if (!container) return;
 
-    const handleScroll = () => {
-      const distanceFromBottom =
-        container.scrollHeight - (container.scrollTop + container.clientHeight);
-      handleAtBottomChange(distanceFromBottom <= 80);
-    };
-
+    const handleScroll = () => handleScrollTracking(container);
     container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
-  }, [settings?.isTestMode, isVersionPaneOpen, handleAtBottomChange]);
 
-  // Test mode: Auto-scroll during streaming when user is at the bottom.
-  // In production, Virtuoso's followOutput handles this.
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+    };
+  }, [handleScrollTracking, settings?.isTestMode, isVersionPaneOpen]);
+
+  // Test mode: Auto-scroll during streaming (280px threshold)
+  // Note: Virtuoso handles this via followOutput in production mode
   useEffect(() => {
-    if (!settings?.isTestMode) return;
+    const isTestMode = settings?.isTestMode;
+    if (!isTestMode) return; // Only for test mode
 
-    if (isAtBottomRef.current && isStreaming) {
+    if (
+      !isUserScrolling &&
+      isStreaming &&
+      messagesEndRef.current &&
+      distanceFromBottomRef.current <= 280
+    ) {
       requestAnimationFrame(() => {
         scrollToBottom("instant");
       });
     }
-  }, [messages, isStreaming, settings?.isTestMode, scrollToBottom]);
+  }, [messages, isUserScrolling, isStreaming, settings?.isTestMode]);
+
+  // Cleanup timeout and scroller listener on unmount
+  useEffect(() => {
+    return () => {
+      if (userScrollTimeoutRef.current) {
+        window.clearTimeout(userScrollTimeoutRef.current);
+      }
+      if (scrollerCleanupRef.current) {
+        scrollerCleanupRef.current();
+        scrollerCleanupRef.current = null;
+      }
+    };
+  }, []);
 
   return (
     <div className="flex flex-col h-full">
@@ -193,27 +224,23 @@ export function ChatPanel({
                 messages={messages}
                 messagesEndRef={messagesEndRef}
                 ref={messagesContainerRef}
-                onAtBottomChange={handleAtBottomChange}
+                onScrollerRef={handleScrollerRef}
+                distanceFromBottomRef={distanceFromBottomRef}
+                isUserScrolling={isUserScrolling}
               />
 
               {/* Scroll to bottom button */}
               {showScrollButton && (
                 <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-10">
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          onClick={handleScrollButtonClick}
-                          size="icon"
-                          className="rounded-full shadow-lg hover:shadow-xl transition-all border border-border/50 backdrop-blur-sm bg-background/95 hover:bg-accent"
-                          variant="outline"
-                        />
-                      }
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </TooltipTrigger>
-                    <TooltipContent>{t("scrollToBottom")}</TooltipContent>
-                  </Tooltip>
+                  <Button
+                    onClick={handleScrollButtonClick}
+                    size="icon"
+                    className="rounded-full shadow-lg hover:shadow-xl transition-all border border-border/50 backdrop-blur-sm bg-background/95 hover:bg-accent"
+                    variant="outline"
+                    title={"Scroll to bottom"}
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
                 </div>
               )}
             </div>

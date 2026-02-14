@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import {
   Dialog,
@@ -17,12 +16,16 @@ import { Input } from "@/components/ui/input";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { Label } from "@radix-ui/react-label";
 import { useNavigate } from "@tanstack/react-router";
 import { useStreamChat } from "@/hooks/useStreamChat";
 import type { GithubRepository } from "@/ipc/types";
-import { useGithubRepos } from "@/hooks/useGithubRepos";
-
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { useSetAtom } from "jotai";
 import { useLoadApps } from "@/hooks/useLoadApps";
@@ -43,7 +46,6 @@ interface ImportAppDialogProps {
 export const AI_RULES_PROMPT =
   "Generate an AI_RULES.md file for this app. Describe the tech stack in 5-10 bullet points and describe clear rules about what libraries to use for what.";
 export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
-  const { t } = useTranslation(["home", "common"]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [hasAiRules, setHasAiRules] = useState<boolean | null>(null);
   const [customAppName, setCustomAppName] = useState<string>("");
@@ -57,13 +59,12 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
   const { refreshApps } = useLoadApps();
   const setSelectedAppId = useSetAtom(selectedAppIdAtom);
   // GitHub import state
+  const [repos, setRepos] = useState<GithubRepository[]>([]);
+  const [loading, setLoading] = useState(false);
   const [url, setUrl] = useState("");
   const [importing, setImporting] = useState(false);
   const { settings, refreshSettings } = useSettings();
   const isAuthenticated = !!settings?.githubAccessToken;
-  const { repos, loading } = useGithubRepos({
-    enabled: isOpen && isAuthenticated,
-  });
 
   const [githubAppName, setGithubAppName] = useState("");
   const [githubNameExists, setGithubNameExists] = useState(false);
@@ -72,8 +73,12 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
     if (isOpen) {
       setGithubAppName("");
       setGithubNameExists(false);
+      // Fetch GitHub repos if authenticated
+      if (isAuthenticated) {
+        fetchRepos();
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, isAuthenticated]);
 
   // Re-check app name when copyToDyadApps changes
   useEffect(() => {
@@ -82,6 +87,17 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
     }
   }, [copyToDyadApps]);
 
+  const fetchRepos = async () => {
+    setLoading(true);
+    try {
+      const fetchedRepos = await ipc.github.listRepos();
+      setRepos(fetchedRepos);
+    } catch (err: unknown) {
+      showError("Failed to fetch repositories.: " + (err as any).toString());
+    } finally {
+      setLoading(false);
+    }
+  };
   const handleUrlBlur = async () => {
     if (!url.trim()) return;
     const repoName = extractRepoNameFromUrl(url);
@@ -94,9 +110,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
         });
         setGithubNameExists(result.exists);
       } catch (error: unknown) {
-        showError(
-          t("home:failedCheckAppName", { error: (error as any).toString() }),
-        );
+        showError("Failed to check app name: " + (error as any).toString());
       } finally {
         setIsCheckingGithubName(false);
       }
@@ -124,7 +138,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
         return;
       }
       setSelectedAppId(result.app.id);
-      showSuccess(t("home:successfullyImported", { name: result.app.name }));
+      showSuccess(`Successfully imported ${result.app.name}`);
       const chatId = await ipc.chat.createChat(result.app.id);
       navigate({ to: "/chat", search: { id: chatId } });
       if (!result.hasAiRules) {
@@ -135,9 +149,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
       }
       onClose();
     } catch (error: unknown) {
-      showError(
-        t("home:failedImportRepo", { error: (error as any).toString() }),
-      );
+      showError("Failed to import repository: " + (error as any).toString());
     } finally {
       setImporting(false);
     }
@@ -160,7 +172,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
         return;
       }
       setSelectedAppId(result.app.id);
-      showSuccess(t("home:successfullyImported", { name: result.app.name }));
+      showSuccess(`Successfully imported ${result.app.name}`);
       const chatId = await ipc.chat.createChat(result.app.id);
       navigate({ to: "/chat", search: { id: chatId } });
       if (!result.hasAiRules) {
@@ -171,9 +183,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
       }
       onClose();
     } catch (error: unknown) {
-      showError(
-        t("home:failedImportRepo", { error: (error as any).toString() }),
-      );
+      showError("Failed to import repository: " + (error as any).toString());
     } finally {
       setImporting(false);
     }
@@ -192,9 +202,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
         });
         setGithubNameExists(result.exists);
       } catch (error: unknown) {
-        showError(
-          t("home:failedCheckAppName", { error: (error as any).toString() }),
-        );
+        showError("Failed to check app name: " + (error as any).toString());
       } finally {
         setIsCheckingGithubName(false);
       }
@@ -257,7 +265,9 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
     },
     onSuccess: async (result) => {
       showSuccess(
-        !hasAiRules ? t("home:appImportedWithRules") : t("home:appImported"),
+        !hasAiRules
+          ? "App imported successfully. Dyad will automatically generate an AI_RULES.md now."
+          : "App imported successfully",
       );
       onClose();
 
@@ -312,16 +322,17 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl w-[calc(100vw-2rem)] max-h-[98vh] overflow-y-auto flex flex-col p-0">
         <DialogHeader className="sticky top-0 bg-background border-b px-6 py-4">
-          <DialogTitle>{t("home:importApp")}</DialogTitle>
+          <DialogTitle>Import App</DialogTitle>
           <DialogDescription className="text-sm">
-            {t("home:importAppDescription")}
+            Import existing app from local folder or clone from Github.
           </DialogDescription>
         </DialogHeader>
         <div className="px-6 pb-6 overflow-y-auto flex-1">
           <Alert className="border-blue-500/20 text-blue-500 mb-2">
             <Info className="h-4 w-4 flex-shrink-0" />
             <AlertDescription className="text-xs sm:text-sm">
-              {t("home:importExperimental")}
+              App import is an experimental feature. If you encounter any
+              issues, please report them using the Help button.
             </AlertDescription>
           </Alert>
           <Tabs defaultValue="local-folder" className="w-full">
@@ -330,22 +341,20 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                 value="local-folder"
                 className="text-xs sm:text-sm px-2 py-2"
               >
-                {t("home:localFolder")}
+                Local Folder
               </TabsTrigger>
               <TabsTrigger
                 value="github-repos"
                 className="text-xs sm:text-sm px-2 py-2"
               >
-                <span className="hidden sm:inline">
-                  {t("home:yourGithubRepos")}
-                </span>
-                <span className="sm:hidden">{t("home:githubRepos")}</span>
+                <span className="hidden sm:inline">Your GitHub Repos</span>
+                <span className="sm:hidden">GitHub Repos</span>
               </TabsTrigger>
               <TabsTrigger
                 value="github-url"
                 className="text-xs sm:text-sm px-2 py-2"
               >
-                {t("home:githubUrl")}
+                GitHub URL
               </TabsTrigger>
             </TabsList>
             <TabsContent value="local-folder" className="space-y-4">
@@ -362,8 +371,8 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                       <Folder className="mr-2 h-4 w-4" />
                     )}
                     {selectFolderMutation.isPending
-                      ? t("home:selectingFolder")
-                      : t("home:selectFolder")}
+                      ? "Selecting folder..."
+                      : "Select Folder"}
                   </Button>
                 ) : (
                   <div className="space-y-4">
@@ -371,7 +380,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 overflow-hidden">
                           <p className="text-sm font-medium mb-1">
-                            {t("home:selectedFolder")}
+                            Selected folder:
                           </p>
                           <p className="text-xs sm:text-sm text-muted-foreground break-words">
                             {selectedPath}
@@ -385,9 +394,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                           disabled={importAppMutation.isPending}
                         >
                           <X className="h-4 w-4" />
-                          <span className="sr-only">
-                            {t("home:clearSelection")}
-                          </span>
+                          <span className="sr-only">Clear selection</span>
                         </Button>
                       </div>
                     </div>
@@ -395,7 +402,6 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                     <div className="flex items-center space-x-2">
                       <Checkbox
                         id="copy-to-dyad-apps"
-                        aria-label="Copy to the dyad-apps folder"
                         checked={copyToDyadApps}
                         onCheckedChange={(checked) =>
                           setCopyToDyadApps(checked === true)
@@ -406,24 +412,29 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                         htmlFor="copy-to-dyad-apps"
                         className="text-xs sm:text-sm cursor-pointer"
                       >
-                        {t("home:copyToDyadApps")}
+                        Copy to the{" "}
+                        <code className="bg-muted px-1 py-0.5 rounded text-xs">
+                          dyad-apps
+                        </code>{" "}
+                        folder
                       </label>
                     </div>
 
                     <div className="space-y-2">
                       {nameExists && (
                         <p className="text-xs sm:text-sm text-yellow-500">
-                          {t("home:appNameExists")}
+                          An app with this name already exists. Please choose a
+                          different name:
                         </p>
                       )}
                       <div className="relative">
                         <Label className="text-xs sm:text-sm ml-2 mb-2">
-                          {t("home:appName")}
+                          App name
                         </Label>
                         <Input
                           value={customAppName}
                           onChange={handleAppNameChange}
-                          placeholder={t("home:enterNewAppName")}
+                          placeholder="Enter new app name"
                           className="w-full pr-8 text-sm"
                           disabled={importAppMutation.isPending}
                         />
@@ -435,15 +446,15 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                       </div>
                     </div>
 
-                    <Accordion>
+                    <Accordion type="single" collapsible>
                       <AccordionItem value="advanced-options">
                         <AccordionTrigger className="text-xs sm:text-sm hover:no-underline">
-                          {t("home:advancedOptions")}
+                          Advanced options
                         </AccordionTrigger>
                         <AccordionContent className="space-y-4">
                           <div className="grid gap-2">
                             <Label className="text-xs sm:text-sm ml-2 mb-2">
-                              {t("home:installCommand")}
+                              Install command
                             </Label>
                             <Input
                               value={installCommand}
@@ -457,7 +468,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                           </div>
                           <div className="grid gap-2">
                             <Label className="text-xs sm:text-sm ml-2 mb-2">
-                              {t("home:startCommand")}
+                              Start command
                             </Label>
                             <Input
                               value={startCommand}
@@ -469,7 +480,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                           </div>
                           {!commandsValid && (
                             <p className="text-xs sm:text-sm text-red-500">
-                              {t("home:bothCommandsRequired")}
+                              Both commands are required when customizing.
                             </p>
                           )}
                         </AccordionContent>
@@ -478,14 +489,22 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
 
                     {hasAiRules === false && (
                       <Alert className="border-yellow-500/20 text-yellow-500 flex items-start gap-2">
-                        <span
-                          title="AI_RULES.md lets Dyad know which tech stack to use for editing the app"
-                          className="flex-shrink-0 mt-1"
-                        >
-                          <Info className="h-4 w-4" />
-                        </span>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Info className="h-4 w-4 flex-shrink-0 mt-1" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="text-xs">
+                                AI_RULES.md lets Dyad know which tech stack to
+                                use for editing the app
+                              </p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
                         <AlertDescription className="text-xs sm:text-sm">
-                          {t("home:noAiRulesFound")}
+                          No AI_RULES.md found. Dyad will automatically generate
+                          one after importing.
                         </AlertDescription>
                       </Alert>
                     )}
@@ -493,7 +512,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                     {importAppMutation.isPending && (
                       <div className="flex items-center justify-center space-x-2 text-xs sm:text-sm text-muted-foreground animate-pulse">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>{t("home:importingApp")}</span>
+                        <span>Importing app...</span>
                       </div>
                     )}
                   </div>
@@ -507,7 +526,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                   disabled={importAppMutation.isPending}
                   className="w-full sm:w-auto"
                 >
-                  {t("common:cancel")}
+                  Cancel
                 </Button>
                 <Button
                   onClick={handleImport}
@@ -519,11 +538,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                   }
                   className="w-full sm:w-auto min-w-[80px]"
                 >
-                  {importAppMutation.isPending ? (
-                    <>{t("common:importing")}</>
-                  ) : (
-                    t("home:import")
-                  )}
+                  {importAppMutation.isPending ? <>Importing...</> : "Import"}
                 </Button>
               </DialogFooter>
             </TabsContent>
@@ -547,12 +562,12 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
 
                   <div className="space-y-2">
                     <Label className="text-xs sm:text-sm ml-2 mb-2">
-                      {t("home:appNameOptional")}
+                      App name (optional)
                     </Label>
                     <Input
                       value={githubAppName}
                       onChange={handleGithubAppNameChange}
-                      placeholder={t("home:leaveEmptyForRepo")}
+                      placeholder="Leave empty to use repository name"
                       className="w-full pr-8 text-sm"
                       disabled={importing}
                     />
@@ -563,7 +578,8 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                     )}
                     {githubNameExists && (
                       <p className="text-xs sm:text-sm text-yellow-500">
-                        {t("home:appNameExists")}
+                        An app with this name already exists. Please choose a
+                        different name.
                       </p>
                     )}
                   </div>
@@ -571,7 +587,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                   <div className="flex flex-col space-y-2 max-h-64 overflow-y-auto overflow-x-hidden">
                     {!loading && repos.length === 0 && (
                       <p className="text-xs sm:text-sm text-muted-foreground text-center py-4">
-                        {t("home:noRepositoriesFound")}
+                        No repositories found
                       </p>
                     )}
                     {repos.map((repo) => (
@@ -597,7 +613,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                           {importing ? (
                             <Loader2 className="animate-spin h-4 w-4" />
                           ) : (
-                            t("home:import")
+                            "Import"
                           )}
                         </Button>
                       </div>
@@ -606,15 +622,15 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
 
                   {repos.length > 0 && (
                     <>
-                      <Accordion>
+                      <Accordion type="single" collapsible>
                         <AccordionItem value="advanced-options">
                           <AccordionTrigger className="text-xs sm:text-sm hover:no-underline">
-                            {t("home:advancedOptions")}
+                            Advanced options
                           </AccordionTrigger>
                           <AccordionContent className="space-y-4">
                             <div className="grid gap-2">
                               <Label className="text-xs sm:text-sm">
-                                {t("home:installCommand")}
+                                Install command
                               </Label>
                               <Input
                                 value={installCommand}
@@ -628,7 +644,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                             </div>
                             <div className="grid gap-2">
                               <Label className="text-xs sm:text-sm">
-                                {t("home:startCommand")}
+                                Start command
                               </Label>
                               <Input
                                 value={startCommand}
@@ -642,7 +658,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                             </div>
                             {!commandsValid && (
                               <p className="text-xs sm:text-sm text-red-500">
-                                {t("home:bothCommandsRequired")}
+                                Both commands are required when customizing.
                               </p>
                             )}
                           </AccordionContent>
@@ -655,11 +671,9 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
             </TabsContent>
             <TabsContent value="github-url" className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-xs sm:text-sm">
-                  {t("home:repositoryUrl")}
-                </Label>
+                <Label className="text-xs sm:text-sm">Repository URL</Label>
                 <Input
-                  placeholder={t("home:repositoryUrlPlaceholder")}
+                  placeholder="https://github.com/user/repo.git"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   disabled={importing}
@@ -669,12 +683,12 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
               </div>
               <div className="space-y-2">
                 <Label className="text-xs sm:text-sm">
-                  {t("home:appNameOptional")}
+                  App name (optional)
                 </Label>
                 <Input
                   value={githubAppName}
                   onChange={handleGithubAppNameChange}
-                  placeholder={t("home:leaveEmptyForRepo")}
+                  placeholder="Leave empty to use repository name"
                   disabled={importing}
                   className="text-sm"
                 />
@@ -685,20 +699,21 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                 )}
                 {githubNameExists && (
                   <p className="text-xs sm:text-sm text-yellow-500">
-                    {t("home:appNameExists")}
+                    An app with this name already exists. Please choose a
+                    different name.
                   </p>
                 )}
               </div>
 
-              <Accordion>
+              <Accordion type="single" collapsible>
                 <AccordionItem value="advanced-options">
                   <AccordionTrigger className="text-xs sm:text-sm hover:no-underline">
-                    {t("home:advancedOptions")}
+                    Advanced options
                   </AccordionTrigger>
                   <AccordionContent className="space-y-4">
                     <div className="grid gap-2">
                       <Label className="text-xs sm:text-sm">
-                        {t("home:installCommand")}
+                        Install command
                       </Label>
                       <Input
                         value={installCommand}
@@ -710,7 +725,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                     </div>
                     <div className="grid gap-2">
                       <Label className="text-xs sm:text-sm">
-                        {t("home:startCommand")}
+                        Start command
                       </Label>
                       <Input
                         value={startCommand}
@@ -722,7 +737,7 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                     </div>
                     {!commandsValid && (
                       <p className="text-xs sm:text-sm text-red-500">
-                        {t("home:bothCommandsRequired")}
+                        Both commands are required when customizing.
                       </p>
                     )}
                   </AccordionContent>
@@ -737,10 +752,10 @@ export function ImportAppDialog({ isOpen, onClose }: ImportAppDialogProps) {
                 {importing ? (
                   <>
                     <Loader2 className="animate-spin mr-2 h-4 w-4" />
-                    {t("common:importing")}
+                    Importing...
                   </>
                 ) : (
-                  t("home:import")
+                  "Import"
                 )}
               </Button>
             </TabsContent>

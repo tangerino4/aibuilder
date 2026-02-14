@@ -27,14 +27,14 @@ ALLOWED (auto-approved):
    - PATCH to /pulls/{id} (PR title/body updates)
    - PATCH to /issues/comments/{id} (issue comment updates)
    - PATCH to /pulls/comments/{id} (PR comment updates)
-   - POST to /issues/{id}/labels (add labels to issues)
 
 5. gh api graphql - queries and specific mutations:
    - All GraphQL queries (read-only)
    - Mutations: resolveReviewThread, unresolveReviewThread
    - Mutations: addPullRequestReview, addPullRequestReviewComment
 
-6. Piping gh output to safe text-processing commands.
+6. Piping to safe text-processing commands:
+   - jq, head, tail, grep, wc, sort, uniq, cut, tr
 
 BLOCKED (denied):
 -----------------
@@ -62,13 +62,11 @@ BLOCKED (denied):
    - Process substitution: <() >()
    - Piping to non-safe commands
 
-Note: gh pr and gh issue commands are exempt from shell injection checks because
-they frequently contain markdown in --body with backticks, pipes, bold (**), etc.
-For other commands, markdown code spans with identifier-like content are allowed
-in double-quoted strings. Code spans must contain at least one dot, hyphen, or
-underscore to be recognized as identifiers (e.g., `config.json`, `my-component`,
-`my_variable`). Plain words like `word` are NOT allowed as they could be actual
-commands like `env` or `whoami`.
+Note: Markdown code spans with identifier-like content are allowed in double-quoted
+strings (common in PR/issue descriptions). Code spans must contain at least one
+dot, hyphen, or underscore to be recognized as identifiers (e.g., `config.json`,
+`my-component`, `my_variable`). Plain words like `word` are NOT allowed as they
+could be actual commands like `env` or `whoami`.
 """
 import json
 import sys
@@ -129,16 +127,17 @@ MARKDOWN_CODE_SPAN_PATTERN = re.compile(r'`[\w.-]*[._-][\w.-]*`')
 # Pattern to match double-quoted strings (for processing)
 DOUBLE_QUOTED_STRING_PATTERN = re.compile(r'"[^"]*"')
 
-# Safe pipe destinations - broad whitelist of common text-processing commands
-# Claude Code's own permission system provides the primary security layer
-SAFE_PIPE_PATTERN = re.compile(
-    r'\|\s*('
-    r'jq|head|tail|grep|egrep|fgrep|wc|sort|uniq|cut|tr'
-    r'|base64|cat|column|fmt|fold|paste'
-    r'|expand|unexpand|rev|tac|nl|od|xxd|hexdump|strings'
-    r'|md5sum|sha256sum|sha1sum|shasum|cksum'
-    r')\b'
-)
+# Safe pipe destinations - commands that only process text output
+# These are safe because they can't execute arbitrary code from piped input
+# jq: JSON processor, commonly used with gh api output
+# head/tail: display first/last N lines
+# grep: pattern search (cannot execute code from input)
+# wc: word/line/character count
+# sort/uniq: sort and deduplicate lines
+# cut: extract fields from lines
+# tr: character translation
+# Note: less/more are NOT included because they support shell escapes (e.g., !cmd)
+SAFE_PIPE_PATTERN = re.compile(r'\|\s*(jq|head|tail|grep|wc|sort|uniq|cut|tr)\b')
 
 # Safe redirect patterns - common shell redirects that don't execute commands
 # 2>&1: redirect stderr to stdout (very common for capturing all output)
@@ -151,28 +150,6 @@ SAFE_REDIRECT_PATTERN = re.compile(r'\d*>&\d+|\d*>/dev/null')
 # This pattern matches: || echo "string" or || echo 'string' or || echo WORD
 # The echo command only outputs text, making this safe for fallback values
 SAFE_FALLBACK_PATTERN = re.compile(r'\|\|\s*echo\s+(?:"[^"]*"|\'[^\']*\'|\S+)\s*$')
-
-# Safe gh subcommand pattern - $(gh ...) command substitution where the inner
-# command is a safe, read-only gh call (no shell metacharacters inside). This is
-# commonly used to dynamically construct API endpoint URLs, e.g.:
-#   gh api repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/pulls/123/comments
-# The inner content must not contain shell metacharacters (;|&`$<>\n\r) to prevent
-# nested injection like $(gh pr view 123; rm -rf /)
-# Only known read-only subcommands are allowed to prevent destructive commands
-# like $(gh repo delete ...) from being neutralized.
-SAFE_GH_SUBCOMMAND_PATTERN = re.compile(
-    r'\$\(gh[ \t]+(?:repo[ \t]+view|pr[ \t]+view|issue[ \t]+view|run[ \t]+view|release[ \t]+view'
-    r'|gist[ \t]+view|search[ \t]+\w+|status|auth[ \t]+status|config[ \t]+(?:get|list))'
-    r'[ \t]+[^)$`;&|<>\n\r]*\)'
-)
-
-# Safe $(cat ...) pattern - commonly used to load file contents into arguments
-# e.g., gh api graphql -f query="$(cat /tmp/query.graphql)"
-# cat is a read-only command that just outputs file contents.
-# The file path must not contain shell metacharacters to prevent nested injection.
-SAFE_CAT_SUBCOMMAND_PATTERN = re.compile(
-    r'\$\(cat\s+[^)$`;&|<>\n\r]+\)'
-)
 
 
 def extract_gh_command(command: str) -> Optional[str]:
@@ -284,17 +261,9 @@ def contains_shell_injection(cmd: str) -> bool:
     # This allows patterns like: grep -E "bug|error"
     cmd_without_safe_doubles = SAFE_DOUBLE_QUOTED_PATTERN.sub('""', cmd_with_neutralized_spans)
 
-    # Replace safe $(gh ...) subcommands with a placeholder before checking
-    # This allows patterns like: gh api repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/...
-    cmd_to_check = SAFE_GH_SUBCOMMAND_PATTERN.sub('SAFE_GH_SUB', cmd_without_safe_doubles)
-
-    # Replace safe $(cat ...) subcommands with a placeholder before checking
-    # This allows patterns like: gh api graphql -f query="$(cat /tmp/query.graphql)"
-    cmd_to_check = SAFE_CAT_SUBCOMMAND_PATTERN.sub('SAFE_CAT_SUB', cmd_to_check)
-
     # Replace safe pipe destinations with a placeholder before checking
     # This allows patterns like: gh api graphql ... | jq '...'
-    cmd_to_check = SAFE_PIPE_PATTERN.sub(' SAFE_PIPE ', cmd_to_check)
+    cmd_to_check = SAFE_PIPE_PATTERN.sub(' SAFE_PIPE ', cmd_without_safe_doubles)
 
     # Replace safe redirect patterns (like 2>&1, 2>/dev/null) before checking
     # These are standard shell redirects, not command execution
@@ -337,10 +306,9 @@ def main():
     # Normalize whitespace for matching
     normalized_cmd = " ".join(gh_command.split())
 
-    # Allow gh pr and gh issue commands without shell injection check (common workflow commands)
-    # These commands frequently contain markdown in --body with backticks, pipes, etc.
+    # Allow gh pr commands without shell injection check (common workflow commands)
     # Other gh commands with shell metacharacters are blocked for safety
-    if not (normalized_cmd.startswith("gh pr ") or normalized_cmd.startswith("gh issue ")):
+    if not normalized_cmd.startswith("gh pr "):
         if contains_shell_injection(command):
             decision = make_deny_decision(
                 "Command contains shell metacharacters that could allow injection"
@@ -487,11 +455,6 @@ def check_gh_api_command(cmd: str) -> Optional[dict]:
         if re.search(r'/pulls/\d+$', endpoint):
             if method == "PATCH":
                 return make_allow_decision("PR update auto-approved")
-
-        # Allow adding labels to issues (repos/.../issues/.../labels)
-        if re.search(r'/issues/\d+/labels$', endpoint):
-            if method in [None, "POST"]:
-                return make_allow_decision("Issue label addition auto-approved")
 
     # Now check if method is destructive (after checking allowed endpoints)
     if method:

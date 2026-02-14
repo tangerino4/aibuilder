@@ -16,23 +16,19 @@ test("attach image - home chat", async ({ po }) => {
   await po.setUp();
 
   // Open auxiliary actions menu
-  await po.chatActions
+  await po
     .getHomeChatInputContainer()
     .getByTestId("auxiliary-actions-menu")
     .click();
 
-  // Click "Attach files" to open submenu
-  await po.page.getByRole("menuitem", { name: "Attach files" }).click();
-
-  // Wait for submenu content to be visible
-  const chatContextItem = po.page.getByText("Attach file as chat context");
-  await expect(chatContextItem).toBeVisible();
+  // Hover over "Attach files" to open submenu
+  await po.page.getByRole("menuitem", { name: "Attach files" }).hover();
 
   // Set up file chooser listener BEFORE clicking the menu item
   const fileChooserPromise = po.page.waitForEvent("filechooser");
 
   // Click the menu item to trigger the file picker
-  await chatContextItem.click();
+  await po.page.getByText("Attach file as chat context").click();
 
   // Handle the file chooser dialog
   const fileChooser = await fileChooserPromise;
@@ -48,23 +44,19 @@ test("attach image - chat", async ({ po }) => {
   await po.sendPrompt("basic");
 
   // Open auxiliary actions menu
-  await po.chatActions
+  await po
     .getChatInputContainer()
     .getByTestId("auxiliary-actions-menu")
     .click();
 
-  // Click "Attach files" to open submenu
-  await po.page.getByRole("menuitem", { name: "Attach files" }).click();
-
-  // Wait for submenu content to be visible
-  const chatContextItem = po.page.getByText("Attach file as chat context");
-  await expect(chatContextItem).toBeVisible();
+  // Hover over "Attach files" to open submenu
+  await po.page.getByRole("menuitem", { name: "Attach files" }).hover();
 
   // Set up file chooser listener BEFORE clicking the menu item
   const fileChooserPromise = po.page.waitForEvent("filechooser");
 
   // Click the menu item to trigger the file picker
-  await chatContextItem.click();
+  await po.page.getByText("Attach file as chat context").click();
 
   // Handle the file chooser dialog
   const fileChooser = await fileChooserPromise;
@@ -80,23 +72,19 @@ test("attach image - chat - upload to codebase", async ({ po }) => {
   await po.sendPrompt("basic");
 
   // Open auxiliary actions menu
-  await po.chatActions
+  await po
     .getChatInputContainer()
     .getByTestId("auxiliary-actions-menu")
     .click();
 
-  // Click "Attach files" to open submenu
-  await po.page.getByRole("menuitem", { name: "Attach files" }).click();
-
-  // Wait for submenu content to be visible
-  const uploadItem = po.page.getByText("Upload file to codebase");
-  await expect(uploadItem).toBeVisible();
+  // Hover over "Attach files" to open submenu
+  await po.page.getByRole("menuitem", { name: "Attach files" }).hover();
 
   // Set up file chooser listener BEFORE clicking the menu item
   const fileChooserPromise = po.page.waitForEvent("filechooser");
 
   // Click the menu item to trigger the file picker
-  await uploadItem.click();
+  await po.page.getByText("Upload file to codebase").click();
 
   // Handle the file chooser dialog
   const fileChooser = await fileChooserPromise;
@@ -108,7 +96,7 @@ test("attach image - chat - upload to codebase", async ({ po }) => {
   await po.snapshotMessages({ replaceDumpPath: true });
 
   // new/image/file.png
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const filePath = path.join(appPath, "new", "image", "file.png");
   expect(fs.existsSync(filePath)).toBe(true);
   // check contents of filePath is equal in value to e2e-tests/fixtures/images/logo.png
@@ -130,10 +118,7 @@ test("attach image via drag - chat", async ({ po }) => {
     "base64",
   );
   // locate the inner drop target (first child div of the container)
-  const dropTarget = po.chatActions
-    .getChatInputContainer()
-    .locator("div")
-    .first();
+  const dropTarget = po.getChatInputContainer().locator("div").first();
   // simulate dragenter, dragover, and drop with a File
   await dropTarget.evaluate((element, fileBase64) => {
     // convert base64 to Uint8Array
@@ -153,13 +138,6 @@ test("attach image via drag - chat", async ({ po }) => {
       );
     });
   }, fileBase64);
-
-  // Choose "Attach as chat context" in the attachment type dialog
-  const chatContextButton = po.page.getByRole("button", {
-    name: "Attach file as chat context",
-  });
-  await expect(chatContextButton).toBeVisible();
-  await chatContextButton.click();
 
   // submit and verify
   await po.sendPrompt("[dump]");

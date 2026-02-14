@@ -1,5 +1,8 @@
 - paragraph: basic
-- button "file1.txt file1.txt Edit"
+- img
+- text: file1.txt
+- img
+- text: file1.txt
 - paragraph: More EOM
 - img
 - text: Approved

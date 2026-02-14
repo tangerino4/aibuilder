@@ -11,8 +11,8 @@ testSkipIfWindows("write to index, approve, check preview", async ({ po }) => {
   await po.snapshotMessages();
 
   // This can be pretty slow because it's waiting for the app to build.
-  await expect(po.previewPanel.getPreviewIframeElement()).toBeVisible({
+  await expect(po.getPreviewIframeElement()).toBeVisible({
     timeout: Timeout.LONG,
   });
-  await po.previewPanel.snapshotPreview();
+  await po.snapshotPreview();
 });

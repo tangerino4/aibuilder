@@ -7,12 +7,6 @@ import {
 } from "lucide-react";
 import { useSetAtom } from "jotai";
 import { chatInputValueAtom } from "@/atoms/chatAtoms";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import { useTranslation } from "react-i18next";
 
 interface ConsoleEntryProps {
   type: "server" | "client" | "edge-function" | "network-requests";
@@ -43,7 +37,6 @@ export const ConsoleEntryComponent = (props: ConsoleEntryProps) => {
     isExpanded = false,
     onToggleExpand,
   } = props;
-  const { t } = useTranslation(["home", "common"]);
   const setChatInput = useSetAtom(chatInputValueAtom);
 
   const isTruncated = message.length > MAX_MESSAGE_LENGTH;
@@ -116,31 +109,25 @@ export const ConsoleEntryComponent = (props: ConsoleEntryProps) => {
             >
               {isExpanded ? (
                 <>
-                  {t("common:showLess")} <ChevronUp size={12} />
+                  Show less <ChevronUp size={12} />
                 </>
               ) : (
                 <>
-                  {t("common:showMore")} <ChevronDown size={12} />
+                  Show more <ChevronDown size={12} />
                 </>
               )}
             </button>
           )}
         </span>
       </div>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <button
-              onClick={handleSendToChat}
-              className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
-              data-testid="send-to-chat"
-            />
-          }
-        >
-          <MessageSquare size={12} className="text-gray-500" />
-        </TooltipTrigger>
-        <TooltipContent>{t("home:preview.sendToChat")}</TooltipContent>
-      </Tooltip>
+      <button
+        onClick={handleSendToChat}
+        title="Send to chat"
+        className="absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded"
+        data-testid="send-to-chat"
+      >
+        <MessageSquare size={12} className="text-gray-500" />
+      </button>
     </div>
   );
 };

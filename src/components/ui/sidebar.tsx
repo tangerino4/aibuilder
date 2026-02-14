@@ -1,8 +1,9 @@
 import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
 import { type VariantProps, cva } from "class-variance-authority";
 import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,8 +16,8 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "19rem";
-const SIDEBAR_WIDTH_ICON = "4.5rem";
+const SIDEBAR_WIDTH = "18rem";
+const SIDEBAR_WIDTH_ICON = "5rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
@@ -121,7 +122,7 @@ function SidebarProvider({
 
   return (
     <SidebarContext.Provider value={contextValue}>
-      <TooltipProvider delay={0}>
+      <TooltipProvider delayDuration={0}>
         <div
           data-slot="sidebar-wrapper"
           style={
@@ -224,29 +225,29 @@ function Sidebar({
 
 function SidebarTrigger({
   onClick,
-  className,
   ...props
-}: React.ComponentProps<"button">) {
+}: React.ComponentProps<typeof Button>) {
   const { toggleSidebar } = useSidebar();
 
   return (
     <Tooltip>
-      <TooltipTrigger
-        data-sidebar="trigger"
-        data-slot="sidebar-trigger"
-        className={cn(
-          buttonVariants({ variant: "ghost", size: "sidebar" }),
-          "cursor-pointer ml-1 hover:bg-sidebar",
-          className,
-        )}
-        onClick={(event) => {
-          onClick?.(event as React.MouseEvent<HTMLButtonElement>);
-          toggleSidebar();
-        }}
-        {...props}
-      >
-        <Menu className="size-5" />
-        <span className="sr-only">Toggle Menu</span>
+      <TooltipTrigger asChild>
+        <Button
+          data-sidebar="trigger"
+          data-slot="sidebar-trigger"
+          variant="ghost"
+          size="sidebar"
+          className="cursor-pointer ml-1 hover:bg-sidebar"
+          // className={cn("hidden", className)}
+          onClick={(event) => {
+            onClick?.(event);
+            toggleSidebar();
+          }}
+          {...props}
+        >
+          <Menu className="size-5" />
+          <span className="sr-only">Toggle Menu</span>
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="right" align="center">
         Toggle Menu
@@ -368,12 +369,12 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SidebarGroupLabel<T extends React.ElementType = "div">({
+function SidebarGroupLabel({
   className,
-  as,
+  asChild = false,
   ...props
-}: { as?: T } & Omit<React.ComponentPropsWithoutRef<T>, "as">) {
-  const Comp = as || "div";
+}: React.ComponentProps<"div"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : "div";
 
   return (
     <Comp
@@ -389,12 +390,12 @@ function SidebarGroupLabel<T extends React.ElementType = "div">({
   );
 }
 
-function SidebarGroupAction<T extends React.ElementType = "button">({
+function SidebarGroupAction({
   className,
-  as,
+  asChild = false,
   ...props
-}: { as?: T } & Omit<React.ComponentPropsWithoutRef<T>, "as">) {
-  const Comp = as || "button";
+}: React.ComponentProps<"button"> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : "button";
 
   return (
     <Comp
@@ -475,19 +476,20 @@ const sidebarMenuButtonVariants = cva(
   },
 );
 
-function SidebarMenuButton<T extends React.ElementType = "button">({
-  as,
+function SidebarMenuButton({
+  asChild = false,
   isActive = false,
   variant = "default",
   size = "default",
   tooltip,
   className,
   ...props
-}: { as?: T } & Omit<React.ComponentPropsWithoutRef<T>, "as"> & {
-    isActive?: boolean;
-    tooltip?: string | React.ComponentProps<typeof TooltipContent>;
-  } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const Comp = as || "button";
+}: React.ComponentProps<"button"> & {
+  asChild?: boolean;
+  isActive?: boolean;
+  tooltip?: string | React.ComponentProps<typeof TooltipContent>;
+} & VariantProps<typeof sidebarMenuButtonVariants>) {
+  const Comp = asChild ? Slot : "button";
   const { state } = useSidebar();
 
   const button = (
@@ -513,7 +515,7 @@ function SidebarMenuButton<T extends React.ElementType = "button">({
 
   return (
     <Tooltip>
-      <TooltipTrigger render={button} />
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent
         side="right"
         align="center"
@@ -524,15 +526,16 @@ function SidebarMenuButton<T extends React.ElementType = "button">({
   );
 }
 
-function SidebarMenuAction<T extends React.ElementType = "button">({
+function SidebarMenuAction({
   className,
-  as,
+  asChild = false,
   showOnHover = false,
   ...props
-}: { as?: T } & Omit<React.ComponentPropsWithoutRef<T>, "as"> & {
-    showOnHover?: boolean;
-  }) {
-  const Comp = as || "button";
+}: React.ComponentProps<"button"> & {
+  asChild?: boolean;
+  showOnHover?: boolean;
+}) {
+  const Comp = asChild ? Slot : "button";
 
   return (
     <Comp
@@ -644,17 +647,18 @@ function SidebarMenuSubItem({
   );
 }
 
-function SidebarMenuSubButton<T extends React.ElementType = "a">({
-  as,
+function SidebarMenuSubButton({
+  asChild = false,
   size = "md",
   isActive = false,
   className,
   ...props
-}: { as?: T } & Omit<React.ComponentPropsWithoutRef<T>, "as"> & {
-    size?: "sm" | "md";
-    isActive?: boolean;
-  }) {
-  const Comp = as || "a";
+}: React.ComponentProps<"a"> & {
+  asChild?: boolean;
+  size?: "sm" | "md";
+  isActive?: boolean;
+}) {
+  const Comp = asChild ? Slot : "a";
 
   return (
     <Comp

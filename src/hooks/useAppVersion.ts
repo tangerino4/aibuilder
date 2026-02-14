@@ -1,16 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
 import { ipc } from "@/ipc/types";
-import { queryKeys } from "@/lib/queryKeys";
 
 export function useAppVersion() {
-  const { data } = useQuery({
-    queryKey: queryKeys.system.appVersion,
-    queryFn: async () => {
-      const result = await ipc.system.getAppVersion();
-      return result.version;
-    },
-    staleTime: Infinity, // App version never changes during a session
-  });
+  const [appVersion, setAppVersion] = useState<string | null>(null);
 
-  return data ?? null;
+  useEffect(() => {
+    const fetchVersion = async () => {
+      try {
+        const result = await ipc.system.getAppVersion();
+        setAppVersion(result.version);
+      } catch {
+        setAppVersion(null);
+      }
+    };
+    fetchVersion();
+  }, []);
+
+  return appVersion;
 }

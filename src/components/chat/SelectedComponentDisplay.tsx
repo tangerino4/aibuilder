@@ -5,11 +5,6 @@ import {
 } from "@/atoms/previewAtoms";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Code2, X } from "lucide-react";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
 
 export function SelectedComponentsDisplay() {
   const [selectedComponents, setSelectedComponents] = useAtom(
@@ -62,19 +57,13 @@ export function SelectedComponentsDisplay() {
         <span className="text-xs font-medium text-muted-foreground">
           Selected Components ({selectedComponents.length})
         </span>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                onClick={handleClearAll}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              />
-            }
-          >
-            Clear all
-          </TooltipTrigger>
-          <TooltipContent>Clear all selected components</TooltipContent>
-        </Tooltip>
+        <button
+          onClick={handleClearAll}
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          title="Clear all selected components"
+        >
+          Clear all
+        </button>
       </div>
       {selectedComponents.map((selectedComponent, index) => (
         <div key={selectedComponent.id} className="mb-1 last:mb-0">
@@ -100,20 +89,13 @@ export function SelectedComponentsDisplay() {
                 </span>
               </div>
             </div>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    onClick={() => handleRemoveComponent(index)}
-                    aria-label="Deselect component"
-                    className="ml-2 flex-shrink-0 rounded-full p-0.5 hover:bg-indigo-600/20"
-                  />
-                }
-              >
-                <X size={18} className="text-indigo-600 dark:text-indigo-400" />
-              </TooltipTrigger>
-              <TooltipContent>Deselect component</TooltipContent>
-            </Tooltip>
+            <button
+              onClick={() => handleRemoveComponent(index)}
+              className="ml-2 flex-shrink-0 rounded-full p-0.5 hover:bg-indigo-600/20"
+              title="Deselect component"
+            >
+              <X size={18} className="text-indigo-600 dark:text-indigo-400" />
+            </button>
           </div>
         </div>
       ))}

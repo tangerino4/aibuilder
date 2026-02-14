@@ -1,16 +1,15 @@
 - paragraph: tc=turbo-edits-v2
 - paragraph: Example with turbo edit v2
-- button "Search & Replace Index.tsx src/pages/Index.tsx"
-- paragraph: End of turbo edit
-- button "Copy":
-  - img
 - img
-- text: auto
+- text: Search & Replace Index.tsx
+- img
+- text: src/pages/Index.tsx
+- paragraph: End of turbo edit
+- button:
+  - img
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
-  - img
-- button "Undo":
+- button "Request ID":
   - img
 - button "Retry":
   - img

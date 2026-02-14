@@ -202,8 +202,8 @@ const createWindow = () => {
     titleBarStyle: "hidden",
     titleBarOverlay: false,
     trafficLightPosition: {
-      x: 13,
-      y: 13,
+      x: 10,
+      y: 8,
     },
     webPreferences: {
       nodeIntegration: false,
@@ -211,7 +211,6 @@ const createWindow = () => {
       preload: path.join(__dirname, "preload.js"),
       // transparent: true,
     },
-    icon: path.join(app.getAppPath(), "assets/icon/logo.png"),
     // backgroundColor: "#00000001",
     // frame: false,
   });
@@ -351,6 +350,10 @@ const createApplicationMenu = () => {
           ? [{ role: "toggleDevTools" as const }]
           : []),
         { type: "separator" as const },
+        { role: "resetZoom" as const },
+        { role: "zoomIn" as const },
+        { role: "zoomOut" as const },
+        { type: "separator" as const },
         { role: "togglefullscreen" as const },
       ],
     },
@@ -376,31 +379,21 @@ const createApplicationMenu = () => {
   Menu.setApplicationMenu(appMenu);
 };
 
-// Skip singleton lock for E2E test builds to allow parallel test execution.
-// Deep link handling still works via the 'open-url' event registered below.
-// The 'second-instance' handler is intentionally omitted since it requires the singleton lock.
-if (IS_TEST_BUILD) {
-  app.whenReady().then(onReady);
-} else {
-  const gotTheLock = app.requestSingleInstanceLock();
+const gotTheLock = app.requestSingleInstanceLock();
 
-  if (!gotTheLock) {
-    app.quit();
-  } else {
-    app.on("second-instance", (_event, commandLine, _workingDirectory) => {
-      // Someone tried to run a second instance, we should focus our window.
-      if (mainWindow) {
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        mainWindow.focus();
-      }
-      // the commandLine is array of strings in which last element is deep link url
-      const url = commandLine.at(-1);
-      if (url) {
-        handleDeepLinkReturn(url);
-      }
-    });
-    app.whenReady().then(onReady);
-  }
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, commandLine, _workingDirectory) => {
+    // Someone tried to run a second instance, we should focus our window.
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+    // the commandLine is array of strings in which last element is deep link url
+    handleDeepLinkReturn(commandLine.pop()!);
+  });
+  app.whenReady().then(onReady);
 }
 
 // Handle the protocol. In this case, we choose to show an Error Box.

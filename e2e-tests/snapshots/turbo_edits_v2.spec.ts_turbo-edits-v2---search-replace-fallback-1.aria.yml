@@ -1,48 +1,25 @@
 - paragraph: tc=turbo-edits-v2-trigger-fallback
 - paragraph: Example with turbo edit v2
-- button "Search & Replace Index.tsx src/pages/Index.tsx":
-  - img
-  - text: ""
-  - img
-  - text: ""
+- img
+- text: Search & Replace Index.tsx
+- img
+- text: src/pages/Index.tsx
 - paragraph: End of turbo edit
-- button "Warning Could not apply Turbo Edits properly for some of the files; re-generating code...":
-  - img
-  - text: ""
+- img
+- text: Warning Could not apply Turbo Edits properly for some of the files; re-generating code......
+- img
+- img
+- text: Index.tsx
+- button "Edit":
   - img
 - img
-- text: Read src/pages/Index.tsx
-- button "Search & Replace Index.tsx src/pages/Index.tsx":
-  - img
-  - text: ""
-  - img
-  - text: ""
+- text: "src/pages/Index.tsx Summary: Rewrite file."
 - paragraph: "[[dyad-dump-path=*]]"
-- button "Warning Could not apply Turbo Edits properly for some of the files; re-generating code...":
+- button:
   - img
-  - text: ""
-  - img
-- 'button "Index.tsx src/pages/Index.tsx Edit Summary: Rewrite file."':
-  - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-  - text: ""
-- paragraph: "[[dyad-dump-path=*]]"
-- button "Copy":
-  - img
-- img
-- text: auto
 - img
 - text: less than a minute ago
-- button "Copy Request ID":
+- button "Request ID":
   - img
-  - text: ""
-- button "Undo":
-  - img
-  - text: ""
 - button "Retry":
   - img
-  - text: ""

@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useSettings } from "@/hooks/useSettings";
@@ -8,7 +7,6 @@ interface NeonDisconnectButtonProps {
 }
 
 export function NeonDisconnectButton({ className }: NeonDisconnectButtonProps) {
-  const { t } = useTranslation("home");
   const { updateSettings, settings } = useSettings();
 
   const handleDisconnect = async () => {
@@ -16,10 +14,10 @@ export function NeonDisconnectButton({ className }: NeonDisconnectButtonProps) {
       await updateSettings({
         neon: undefined,
       });
-      toast.success(t("integrations.neon.disconnected"));
+      toast.success("Disconnected from Neon successfully");
     } catch (error) {
       console.error("Failed to disconnect from Neon:", error);
-      toast.error(t("integrations.neon.failedDisconnect"));
+      toast.error("Failed to disconnect from Neon");
     }
   };
 
@@ -34,7 +32,7 @@ export function NeonDisconnectButton({ className }: NeonDisconnectButtonProps) {
       className={className}
       size="sm"
     >
-      {t("integrations.neon.disconnect")}
+      Disconnect from Neon
     </Button>
   );
 }

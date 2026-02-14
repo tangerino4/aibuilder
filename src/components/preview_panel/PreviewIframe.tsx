@@ -6,7 +6,7 @@ import {
   previewCurrentUrlAtom,
 } from "@/atoms/appAtoms";
 import { useAtomValue, useSetAtom, useAtom } from "jotai";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,8 +25,6 @@ import {
   Tablet,
   Smartphone,
   Pen,
-  Maximize2,
-  Minimize2,
 } from "lucide-react";
 import { selectedChatIdAtom } from "@/atoms/chatAtoms";
 import { CopyErrorMessage } from "@/components/CopyErrorMessage";
@@ -49,19 +47,19 @@ import {
   screenshotDataUrlAtom,
   pendingVisualChangesAtom,
 } from "@/atoms/previewAtoms";
-import { isChatPanelHiddenAtom } from "@/atoms/viewAtoms";
 import { ComponentSelection } from "@/ipc/types";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
 import { useRunApp } from "@/hooks/useRunApp";
 import { useSettings } from "@/hooks/useSettings";
 import { useShortcut } from "@/hooks/useShortcut";
@@ -227,9 +225,6 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
   const [annotatorMode, setAnnotatorMode] = useAtom(annotatorModeAtom);
   const [screenshotDataUrl, setScreenshotDataUrl] = useAtom(
     screenshotDataUrlAtom,
-  );
-  const [isChatPanelHidden, setIsChatPanelHidden] = useAtom(
-    isChatPanelHiddenAtom,
   );
 
   const { addAttachments } = useAttachments();
@@ -648,13 +643,6 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
                   ...prev,
                   [selectedAppId]: urlToPreserve,
                 }));
-              } else if (newUrlObj.origin === appUrlObj.origin) {
-                // Clear preserved URL when navigating back to root
-                setPreservedUrls((prev) => {
-                  const next = { ...prev };
-                  delete next[selectedAppId];
-                  return next;
-                });
               }
             } catch {
               // Invalid URL, don't preserve
@@ -683,13 +671,6 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
                   ...prev,
                   [selectedAppId]: urlToPreserve,
                 }));
-              } else if (newUrlObj.origin === appUrlObj.origin) {
-                // Clear preserved URL when navigating back to root
-                setPreservedUrls((prev) => {
-                  const next = { ...prev };
-                  delete next[selectedAppId];
-                  return next;
-                });
               }
             } catch {
               // Invalid URL, don't preserve
@@ -936,15 +917,10 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
       const baseUrl = new URL(appUrl).origin;
       const newUrl = `${baseUrl}${path}`;
 
-      // Use postMessage to navigate (same as back/forward) - this uses location.replace()
-      // which provides smooth navigation without the black screen flicker that location.href causes
-      iframeRef.current.contentWindow.postMessage(
-        {
-          type: "navigate",
-          payload: { url: newUrl },
-        },
-        "*",
-      );
+      // Navigate to the URL
+      iframeRef.current.contentWindow.location.href = newUrl;
+
+      // iframeRef.current.src = newUrl;
 
       // Update navigation history
       const newHistory = [
@@ -955,49 +931,8 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
       setCurrentHistoryPosition(newHistory.length - 1);
       setCanGoBack(true);
       setCanGoForward(false);
-
-      // Update iframe URL ref to match
-      currentIframeUrlRef.current = newUrl;
-
-      // Update preservedUrls to match navigation (for HMR remounts)
-      if (selectedAppId) {
-        // Clear preserved URL if navigating to root, otherwise update it
-        if (path === "/" || path === "") {
-          setPreservedUrls((prev) => {
-            const newUrls = { ...prev };
-            delete newUrls[selectedAppId];
-            return newUrls;
-          });
-        } else {
-          setPreservedUrls((prev) => ({
-            ...prev,
-            [selectedAppId]: newUrl,
-          }));
-        }
-      }
     }
   };
-
-  // Freeze iframe src between remounts so in-iframe SPA navigation (pushState/replaceState)
-  // doesn't cause React to set a new src and trigger a second full navigation flicker.
-  const iframeSrc = useMemo(() => {
-    if (!appUrl) {
-      return undefined;
-    }
-
-    const currentUrl = currentIframeUrlRef.current;
-    if (!currentUrl) {
-      return appUrl;
-    }
-
-    try {
-      const currentOrigin = new URL(currentUrl).origin;
-      const appOrigin = new URL(appUrl).origin;
-      return currentOrigin === appOrigin ? currentUrl : appUrl;
-    } catch {
-      return appUrl;
-    }
-  }, [appUrl, reloadKey, selectedAppId]);
 
   // Display loading state
   if (loading) {
@@ -1030,6 +965,9 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
     restartApp();
   };
 
+  // Convert null to undefined for iframe src prop compatibility
+  const iframeSrc = currentIframeUrlRef.current ?? appUrl ?? undefined;
+
   return (
     <div className="flex flex-col h-full">
       {/* Browser-style header - hide when annotator is active */}
@@ -1037,29 +975,9 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
         <div className="flex items-center p-2 border-b space-x-2">
           {/* Navigation Buttons */}
           <div className="flex space-x-1">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    onClick={() => setIsChatPanelHidden(!isChatPanelHidden)}
-                    className="p-1 rounded transition-colors duration-200 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"
-                    data-testid="preview-toggle-chat-panel-button"
-                  />
-                }
-              >
-                {isChatPanelHidden ? (
-                  <Maximize2 size={16} />
-                ) : (
-                  <Minimize2 size={16} />
-                )}
-              </TooltipTrigger>
-              <TooltipContent>
-                {isChatPanelHidden ? "Show chat" : "Hide chat"}
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <button
                     onClick={handleActivateComponentSelector}
                     className={`p-1 rounded transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -1073,20 +991,23 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
                       !isComponentSelectorInitialized
                     }
                     data-testid="preview-pick-element-button"
-                  />
-                }
-              >
-                <MousePointerClick size={16} />
-              </TooltipTrigger>
-              <TooltipContent>
-                {isPicking
-                  ? "Deactivate component selector"
-                  : `Select component (${isMac ? "⌘ + ⇧ + C" : "Ctrl + ⇧ + C"})`}
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
+                  >
+                    <MousePointerClick size={16} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>
+                    {isPicking
+                      ? "Deactivate component selector"
+                      : "Select component"}
+                  </p>
+                  <p>{isMac ? "⌘ + ⇧ + C" : "Ctrl + ⇧ + C"}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <button
                     onClick={handleAnnotatorClick}
                     className={`p-1 rounded transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${
@@ -1101,15 +1022,19 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
                       !isComponentSelectorInitialized
                     }
                     data-testid="preview-annotator-button"
-                  />
-                }
-              >
-                <Pen size={16} />
-              </TooltipTrigger>
-              <TooltipContent>
-                {annotatorMode ? "Annotator mode active" : "Activate annotator"}
-              </TooltipContent>
-            </Tooltip>
+                  >
+                    <Pen size={16} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>
+                    {annotatorMode
+                      ? "Annotator mode active"
+                      : "Activate annotator"}
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <button
               className="p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-gray-300"
               disabled={!canGoBack || loading || !selectedAppId}
@@ -1139,17 +1064,19 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
           {/* Address Bar with Routes Dropdown - using shadcn/ui dropdown-menu */}
           <div className="relative flex-grow min-w-20">
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center justify-between px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded text-sm text-gray-700 dark:text-gray-200 cursor-pointer w-full min-w-0">
-                <span
-                  className="truncate flex-1 mr-2 min-w-0"
-                  data-testid="preview-address-bar-path"
-                >
-                  {navigationHistory[currentHistoryPosition]
-                    ? new URL(navigationHistory[currentHistoryPosition])
-                        .pathname
-                    : "/"}
-                </span>
-                <ChevronDown size={14} className="flex-shrink-0" />
+              <DropdownMenuTrigger asChild>
+                <div className="flex items-center justify-between px-3 py-1 bg-gray-100 dark:bg-gray-700 rounded text-sm text-gray-700 dark:text-gray-200 cursor-pointer w-full min-w-0">
+                  <span
+                    className="truncate flex-1 mr-2 min-w-0"
+                    data-testid="preview-address-bar-path"
+                  >
+                    {navigationHistory[currentHistoryPosition]
+                      ? new URL(navigationHistory[currentHistoryPosition])
+                          .pathname
+                      : "/"}
+                  </span>
+                  <ChevronDown size={14} className="flex-shrink-0" />
+                </div>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-full">
                 {availableRoutes.length > 0 ? (
@@ -1176,20 +1103,14 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
 
           {/* Action Buttons */}
           <div className="flex space-x-1">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    onClick={onRestart}
-                    className="flex items-center space-x-1 px-3 py-1 rounded-md text-sm hover:bg-[var(--background-darkest)] transition-colors"
-                  />
-                }
-              >
-                <Power size={16} />
-                <span>Restart</span>
-              </TooltipTrigger>
-              <TooltipContent>Restart App</TooltipContent>
-            </Tooltip>
+            <button
+              onClick={onRestart}
+              className="flex items-center space-x-1 px-3 py-1 rounded-md text-sm hover:bg-[var(--background-darkest)] transition-colors"
+              title="Restart App"
+            >
+              <Power size={16} />
+              <span>Restart</span>
+            </button>
             <button
               data-testid="preview-open-browser-button"
               onClick={() => {
@@ -1204,84 +1125,83 @@ export const PreviewIframe = ({ loading }: { loading: boolean }) => {
 
             {/* Device Mode Button */}
             <Popover open={isDevicePopoverOpen} modal={false}>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <PopoverTrigger
-                      data-testid="device-mode-button"
-                      onClick={() => {
-                        // Toggle popover open/close
-                        if (isDevicePopoverOpen)
-                          updateSettings({ previewDeviceMode: "desktop" });
-                        setIsDevicePopoverOpen(!isDevicePopoverOpen);
-                      }}
-                      className={cn(
-                        "p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 dark:text-gray-300",
-                        deviceMode !== "desktop" &&
-                          "bg-gray-200 dark:bg-gray-700",
-                      )}
-                    />
-                  }
+              <PopoverTrigger asChild>
+                <button
+                  data-testid="device-mode-button"
+                  onClick={() => {
+                    // Toggle popover open/close
+                    if (isDevicePopoverOpen)
+                      updateSettings({ previewDeviceMode: "desktop" });
+                    setIsDevicePopoverOpen(!isDevicePopoverOpen);
+                  }}
+                  className={cn(
+                    "p-1 rounded hover:bg-gray-200 dark:hover:bg-gray-700 dark:text-gray-300",
+                    deviceMode !== "desktop" && "bg-gray-200 dark:bg-gray-700",
+                  )}
+                  title="Device Mode"
                 >
                   <MonitorSmartphone size={16} />
-                </TooltipTrigger>
-                <TooltipContent>Device Mode</TooltipContent>
-              </Tooltip>
-              <PopoverContent className="w-auto p-2">
-                <ToggleGroup
-                  value={[deviceMode]}
-                  onValueChange={(value) => {
-                    if (value && value.length > 0) {
-                      updateSettings({
-                        previewDeviceMode: value[
-                          value.length - 1
-                        ] as DeviceMode,
-                      });
-                      setIsDevicePopoverOpen(false);
-                    }
-                  }}
-                  variant="outline"
-                >
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <ToggleGroupItem
-                          value="desktop"
-                          aria-label="Desktop view"
-                        />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                className="w-auto p-2"
+                onOpenAutoFocus={(e) => e.preventDefault()}
+                onInteractOutside={(e) => e.preventDefault()}
+              >
+                <TooltipProvider>
+                  <ToggleGroup
+                    type="single"
+                    value={deviceMode}
+                    onValueChange={(value) => {
+                      if (value) {
+                        updateSettings({
+                          previewDeviceMode: value as DeviceMode,
+                        });
+                        setIsDevicePopoverOpen(false);
                       }
-                    >
-                      <Monitor size={16} />
-                    </TooltipTrigger>
-                    <TooltipContent>Desktop</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <ToggleGroupItem
-                          value="tablet"
-                          aria-label="Tablet view"
-                        />
-                      }
-                    >
-                      <Tablet size={16} className="scale-x-130" />
-                    </TooltipTrigger>
-                    <TooltipContent>Tablet</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <ToggleGroupItem
-                          value="mobile"
-                          aria-label="Mobile view"
-                        />
-                      }
-                    >
-                      <Smartphone size={16} />
-                    </TooltipTrigger>
-                    <TooltipContent>Mobile</TooltipContent>
-                  </Tooltip>
-                </ToggleGroup>
+                    }}
+                    variant="outline"
+                  >
+                    {/* Tooltips placed inside items instead of wrapping
+                    to avoid asChild prop merging that breaks highlighting */}
+                    <ToggleGroupItem value="desktop" aria-label="Desktop view">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="flex items-center justify-center">
+                            <Monitor size={16} />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>Desktop</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="tablet" aria-label="Tablet view">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="flex items-center justify-center">
+                            <Tablet size={16} className="scale-x-130" />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>Tablet</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="mobile" aria-label="Mobile view">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="flex items-center justify-center">
+                            <Smartphone size={16} />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>Mobile</p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </TooltipProvider>
               </PopoverContent>
             </Popover>
           </div>

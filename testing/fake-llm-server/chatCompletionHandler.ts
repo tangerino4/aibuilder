@@ -28,70 +28,45 @@ export const createChatCompletionHandler =
     }
 
     // Check for local-agent fixture requests (tc=local-agent/*)
-    // We need to check ALL user messages, not just the last one, because
-    // outer loop follow-up requests inject a todo reminder as the last user message.
-    // The fixture trigger (tc=local-agent/...) will be in an earlier user message.
-    const userMessages = messages.filter((m: any) => m.role === "user");
-
-    // Helper to extract text content from a message (handles both string and array content)
-    const getTextContent = (msg: any): string => {
-      if (typeof msg.content === "string") {
-        return msg.content;
-      } else if (Array.isArray(msg.content)) {
-        const textPart = msg.content.find((p: any) => p.type === "text");
-        return textPart ? textPart.text : "";
-      }
-      return "";
-    };
-
-    // Get the last user message's text content for other checks
-    const lastUserMessage = userMessages[userMessages.length - 1];
-    const userTextContent = lastUserMessage
-      ? getTextContent(lastUserMessage)
-      : "";
-
-    // First, check if the LAST user message is a fixture trigger
-    let localAgentFixture = extractLocalAgentFixture(userTextContent);
-
-    // If last message isn't a fixture but contains a todo reminder, search earlier messages
-    // This handles the outer loop case where a reminder is injected after the original fixture trigger
-    // Note: This magic string must match the reminder text in prepare_step_utils.ts
-    // buildTodoReminderMessage(). Update both if the text changes.
-    if (!localAgentFixture && userTextContent.includes("incomplete todo(s)")) {
-      for (const msg of userMessages) {
-        const textContent = getTextContent(msg);
-        const fixture = extractLocalAgentFixture(textContent);
-        if (fixture) {
-          localAgentFixture = fixture;
-          break; // Use the first (original) fixture trigger found
+    // This needs to be checked on the first user message, not the last (which might be tool results)
+    const lastUserMessage = messages
+      .slice()
+      .reverse()
+      .find((m: any) => m.role === "user");
+    if (lastUserMessage) {
+      // Handle both string content and array content (AI SDK format)
+      let textContent = "";
+      if (typeof lastUserMessage.content === "string") {
+        textContent = lastUserMessage.content;
+      } else if (Array.isArray(lastUserMessage.content)) {
+        const textPart = lastUserMessage.content.find(
+          (p: any) => p.type === "text",
+        );
+        if (textPart) {
+          textContent = textPart.text;
         }
       }
-    }
 
-    console.error(
-      `[local-agent] Checking message: "${userTextContent.slice(0, 50)}", fixture: ${localAgentFixture}`,
-    );
-    if (localAgentFixture) {
-      return handleLocalAgentFixture(req, res, localAgentFixture);
-    }
-
-    // Route plan acceptance message to exit-plan fixture
-    if (userTextContent.includes("I accept this plan")) {
-      return handleLocalAgentFixture(req, res, "exit-plan");
+      const localAgentFixture = extractLocalAgentFixture(textContent);
+      console.error(
+        `[local-agent] Checking message: "${textContent.slice(0, 50)}", fixture: ${localAgentFixture}`,
+      );
+      if (localAgentFixture) {
+        return handleLocalAgentFixture(req, res, localAgentFixture);
+      }
     }
 
     let messageContent = CANNED_MESSAGE;
 
-    // Handle compaction summary requests (from generateText() in compaction_handler)
     if (
-      userTextContent.startsWith("Please summarize the following conversation:")
+      lastMessage &&
+      Array.isArray(lastMessage.content) &&
+      lastMessage.content.some(
+        (part: { type: string; text: string }) =>
+          part.type === "text" &&
+          part.text.includes("[[UPLOAD_IMAGE_TO_CODEBASE]]"),
+      )
     ) {
-      messageContent =
-        "## Key Decisions Made\n- Completed initial task as requested\n\n## Current Task State\nConversation was compacted to save context space.";
-    }
-
-    // Check for upload image to codebase using lastUserMessage (which already handles both string and array content)
-    if (userTextContent.includes("[[UPLOAD_IMAGE_TO_CODEBASE]]")) {
       messageContent = `Uploading image to codebase
 <dyad-write path="new/image/file.png" description="Uploaded image to codebase">
 DYAD_ATTACHMENT_0
@@ -106,40 +81,6 @@ DYAD_ATTACHMENT_0
       lastMessage.content.includes("[sleep=medium]")
     ) {
       await new Promise((resolve) => setTimeout(resolve, 10_000));
-    }
-
-    // Handle merge conflict resolution prompts (both old and new formats)
-    if (
-      lastMessage &&
-      typeof lastMessage.content === "string" &&
-      (lastMessage.content.includes("Resolve the Git conflict(s) in ") ||
-        lastMessage.content.includes(
-          "Please resolve the Git merge conflicts in the following file",
-        ))
-    ) {
-      // Extract conflict file path from different prompt formats
-      let conflictPath = "conflict.txt";
-      if (lastMessage.content.includes("Resolve the Git conflict(s) in ")) {
-        conflictPath =
-          lastMessage.content
-            .split("Resolve the Git conflict(s) in ")[1]
-            ?.split("\n")[0]
-            ?.replace(/\.$/, "")
-            .trim() || "conflict.txt";
-      } else {
-        // New format: "Please resolve the Git merge conflicts in the following file(s):\n\n- conflict.txt"
-        const fileListMatch = lastMessage.content.match(/^- (.+)$/m);
-        if (fileListMatch) {
-          conflictPath = fileListMatch[1].trim();
-        }
-      }
-      messageContent = `Resolved conflicts in ${conflictPath}.
-<dyad-write path="${conflictPath}" description="Resolve merge conflicts.">
-Line 1
-Line 2 Modified Feature
-Line 3
-</dyad-write>
-`;
     }
 
     // TS auto-fix prefixes

@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAtom, useSetAtom } from "jotai";
 import { homeChatInputValueAtom } from "../atoms/chatAtoms";
+import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { ipc } from "@/ipc/types";
 import { generateCuteAppName } from "@/lib/utils";
 import { useLoadApps } from "@/hooks/useLoadApps";
@@ -29,9 +29,7 @@ import { ImportAppButton } from "@/components/ImportAppButton";
 import { showError } from "@/lib/toast";
 import { invalidateAppQuery } from "@/hooks/useLoadApp";
 import { useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/lib/queryKeys";
 import { ForceCloseDialog } from "@/components/ForceCloseDialog";
-import { useSelectChat } from "@/hooks/useSelectChat";
 
 import type { FileAttachment } from "@/ipc/types";
 import { NEON_TEMPLATE_IDS } from "@/shared/templates";
@@ -50,16 +48,15 @@ export interface HomeSubmitOptions {
 }
 
 export default function HomePage() {
-  const { t } = useTranslation("home");
   const [inputValue, setInputValue] = useAtom(homeChatInputValueAtom);
   const navigate = useNavigate();
   const search = useSearch({ from: "/" });
+  const setSelectedAppId = useSetAtom(selectedAppIdAtom);
   const { refreshApps } = useLoadApps();
   const { settings, updateSettings, envVars } = useSettings();
   const { isQuotaExceeded, isLoading: isQuotaLoading } = useFreeAgentQuota();
 
   const setIsPreviewOpen = useSetAtom(isPreviewOpenAtom);
-  const { selectChat } = useSelectChat();
   const [isLoading, setIsLoading] = useState(false);
   const [forceCloseDialogOpen, setForceCloseDialogOpen] = useState(false);
   const [performanceData, setPerformanceData] = useState<any>(undefined);
@@ -201,17 +198,15 @@ export default function HomePage() {
       );
 
       setInputValue("");
+      setSelectedAppId(result.app.id);
       setIsPreviewOpen(false);
       await refreshApps(); // Ensure refreshApps is awaited if it's async
       await invalidateAppQuery(queryClient, { appId: result.app.id });
-      // Invalidate chats so ChatTabs picks up the new chat immediately.
-      await queryClient.invalidateQueries({ queryKey: queryKeys.chats.all });
       posthog.capture("home:chat-submit");
-      // Select newly created first chat so it appears first in tabs.
-      selectChat({ chatId: result.chatId, appId: result.app.id });
+      navigate({ to: "/chat", search: { id: result.chatId } });
     } catch (error) {
       console.error("Failed to create chat:", error);
-      showError(t("failedCreateApp", { error: (error as any).toString() }));
+      showError("Failed to create app. " + (error as any).toString());
       setIsLoading(false); // Ensure loading state is reset on error
     }
     // No finally block needed for setIsLoading(false) here if navigation happens on success
@@ -228,11 +223,11 @@ export default function HomePage() {
             <div className="absolute top-0 left-0 w-full h-full border-8 border-t-primary rounded-full animate-spin"></div>
           </div>
           <h2 className="text-2xl font-bold mb-2 text-gray-800 dark:text-gray-200">
-            {t("buildingApp")}
+            Building your app
           </h2>
           <p className="text-gray-600 dark:text-gray-400 text-center max-w-md mb-8">
-            {t("settingUp")} <br />
-            {t("mightTakeMoment")}
+            We're setting up your app with AI magic. <br />
+            This might take a moment...
           </p>
         </div>
       </div>
@@ -268,9 +263,7 @@ export default function HomePage() {
               <button
                 type="button"
                 key={index}
-                onClick={() =>
-                  setInputValue(t("buildMeA", { label: item.label }))
-                }
+                onClick={() => setInputValue(`Build me a ${item.label}`)}
                 className="flex items-center gap-3 px-4 py-2 rounded-xl border border-gray-200
                            bg-white/50 backdrop-blur-sm
                            transition-all duration-200
@@ -314,7 +307,7 @@ export default function HomePage() {
               />
             </svg>
             <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              {t("moreIdeas")}
+              More ideas
             </span>
           </button>
         </div>
@@ -326,7 +319,7 @@ export default function HomePage() {
       <Dialog open={releaseNotesOpen} onOpenChange={setReleaseNotesOpen}>
         <DialogContent className="max-w-4xl bg-(--docs-bg) pr-0 pt-4 pl-4 gap-1">
           <DialogHeader>
-            <DialogTitle>{t("whatsNew", { version: appVersion })}</DialogTitle>
+            <DialogTitle>What's new in v{appVersion}?</DialogTitle>
             <Button
               variant="ghost"
               size="sm"
@@ -347,7 +340,7 @@ export default function HomePage() {
                 <iframe
                   src={releaseUrl}
                   className="w-full h-full border-0 rounded-lg"
-                  title={t("releaseNotesTitle", { version: appVersion })}
+                  title={`Release notes for v${appVersion}`}
                 />
               </div>
             )}

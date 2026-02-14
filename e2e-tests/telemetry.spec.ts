@@ -1,22 +1,22 @@
 import { test } from "./helpers/test_helper";
 
 test("telemetry - accept", async ({ po }) => {
-  const beforeSettings = po.settings.recordSettings();
-  await po.settings.clickTelemetryAccept();
+  const beforeSettings = po.recordSettings();
+  await po.clickTelemetryAccept();
   // Expect telemetry settings to be set
-  po.settings.snapshotSettingsDelta(beforeSettings);
+  po.snapshotSettingsDelta(beforeSettings);
 });
 
 test("telemetry - reject", async ({ po }) => {
-  const beforeSettings = po.settings.recordSettings();
-  await po.settings.clickTelemetryReject();
+  const beforeSettings = po.recordSettings();
+  await po.clickTelemetryReject();
   // Expect telemetry settings to still NOT be set
-  po.settings.snapshotSettingsDelta(beforeSettings);
+  po.snapshotSettingsDelta(beforeSettings);
 });
 
 test("telemetry - later", async ({ po }) => {
-  const beforeSettings = po.settings.recordSettings();
-  await po.settings.clickTelemetryLater();
+  const beforeSettings = po.recordSettings();
+  await po.clickTelemetryLater();
   // Expect telemetry settings to still NOT be set
-  po.settings.snapshotSettingsDelta(beforeSettings);
+  po.snapshotSettingsDelta(beforeSettings);
 });

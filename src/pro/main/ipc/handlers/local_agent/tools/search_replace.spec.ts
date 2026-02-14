@@ -45,7 +45,7 @@ describe("searchReplaceTool", () => {
     supabaseOrganizationSlug: null,
     messageId: 1,
     isSharedModulesChanged: false,
-    isDyadPro: false,
+    isBasicAgentMode: false,
     todos: [],
     dyadRequestId: "test-request",
     fileEditTracker: {},

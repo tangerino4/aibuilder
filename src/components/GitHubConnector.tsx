@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   Github,
@@ -30,8 +29,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GithubBranchManager } from "@/components/GithubBranchManager";
-import { useResolveMergeConflictsWithAI } from "@/hooks/useResolveMergeConflictsWithAI";
-import { showSuccess, showError } from "@/lib/toast";
 
 type SyncResult =
   | { error: Error; handled?: boolean }
@@ -78,7 +75,6 @@ function ConnectedGitHubConnector({
   triggerAutoSync,
   onAutoSyncComplete,
 }: ConnectedGitHubConnectorProps) {
-  const { t } = useTranslation(["home", "common"]);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncSuccess, setSyncSuccess] = useState<boolean>(false);
@@ -93,44 +89,7 @@ function ConnectedGitHubConnector({
     "abort" | "continue" | "safe-push" | null
   >(null);
   const [rebaseInProgress, setRebaseInProgress] = useState(false);
-  const [isCancellingSync, setIsCancellingSync] = useState(false);
   const lastAutoSyncedAppIdRef = useRef<number | null>(null);
-
-  const { resolveWithAI, isResolving } = useResolveMergeConflictsWithAI({
-    appId,
-    conflicts,
-    onStartResolving: () => {
-      // Clear conflicts state when starting AI resolution since user will be navigated to chat
-      setConflicts([]);
-      setSyncError(null);
-    },
-  });
-
-  const handleCancelSync = async () => {
-    setIsCancellingSync(true);
-    try {
-      const state = await ipc.github.getGitState({ appId });
-      let aborted = false;
-      if (state.rebaseInProgress) {
-        await ipc.github.rebaseAbort({ appId });
-        setRebaseInProgress(false);
-        setRebaseStatusMessage("Rebase aborted.");
-        aborted = true;
-      } else if (state.mergeInProgress) {
-        await ipc.github.mergeAbort({ appId });
-        aborted = true;
-      }
-      setConflicts([]);
-      setSyncError(null);
-      if (aborted) {
-        showSuccess("Sync cancelled");
-      }
-    } catch (error: any) {
-      showError(error?.message || "Failed to cancel sync");
-    } finally {
-      setIsCancellingSync(false);
-    }
-  };
 
   const handleDisconnectRepo = async () => {
     setIsDisconnecting(true);
@@ -139,9 +98,7 @@ function ConnectedGitHubConnector({
       await ipc.github.disconnect({ appId });
       refreshApp();
     } catch (err: any) {
-      setDisconnectError(
-        err.message || t("integrations.github.failedDisconnectRepo"),
-      );
+      setDisconnectError(err.message || "Failed to disconnect repository.");
     } finally {
       setIsDisconnecting(false);
     }
@@ -171,41 +128,22 @@ function ConnectedGitHubConnector({
         setRebaseStatusMessage(null);
         return {};
       } catch (err: any) {
-        // Always check for conflicts when sync fails, regardless of error type
-        // IPC serialization may not preserve error.name, so we check conflicts directly
-        // This is important because gitPull can throw GitConflictError which might not
-        // be properly serialized through IPC
-        let conflictsDetected: string[] = [];
-        let conflictCheckError: unknown = null;
-        try {
-          conflictsDetected = await ipc.github.getConflicts({ appId });
-        } catch (error) {
-          // If conflict check fails, keep the error to surface it with the sync failure.
-          conflictCheckError = error;
-        }
-
-        if (conflictsDetected.length > 0) {
-          // Conflicts were detected - show resolution buttons below
-          setConflicts(conflictsDetected);
-          setSyncError(
-            "Merge conflicts detected. Use the buttons below to resolve them.",
-          );
-          (err as Error & { handled?: boolean }).handled = true;
-          return { error: err, handled: true };
-        }
-
-        // Check if it's a known conflict error for user messaging
-        // (even if conflicts check failed or returned empty)
-        const errorName = err?.name || "";
-        const isConflict = errorName === "GitConflictError";
-
-        if (isConflict) {
-          // Conflict error detected but no conflicts found - this shouldn't happen
-          // but we'll show an error message
-          setSyncError(
-            "Merge conflict detected, but no conflicting files were returned. Please check git status and try again.",
-          );
-          return { error: err };
+        if (err?.name === "GitConflictError") {
+          try {
+            const mergeConflicts = await ipc.github.getConflicts({ appId });
+            if (mergeConflicts.length > 0) {
+              setConflicts(mergeConflicts);
+              setSyncError(
+                "Merge conflicts detected. Please resolve them in the editor.",
+              );
+              (err as Error & { handled?: boolean }).handled = true;
+              return { error: err, handled: true };
+            }
+          } catch {
+            // If getGithubMergeConflicts fails, fall through to handle the original GitConflictError
+            // The error from getGithubMergeConflicts is intentionally not handled here
+            // so the original GitConflictError can be displayed to the user
+          }
         }
 
         // Check for structured error codes instead of parsing error messages
@@ -235,15 +173,8 @@ function ConnectedGitHubConnector({
           inferredRebaseInProgress ||
           messageIndicatesRebase;
 
-        const baseErrorMessage = err.message || "Failed to sync to GitHub.";
-        const conflictCheckMessage =
-          conflictCheckError instanceof Error
-            ? ` Conflict check failed: ${conflictCheckError.message}`
-            : conflictCheckError
-              ? " Conflict check failed."
-              : "";
-        const finalErrorMessage = `${baseErrorMessage}${conflictCheckMessage}`;
-        setSyncError(finalErrorMessage);
+        const errorMessage = err.message || "Failed to sync to GitHub.";
+        setSyncError(errorMessage);
         setRebaseInProgress(rebaseInProgressState);
         setRebaseStatusMessage(null);
         return { error: err };
@@ -525,29 +456,13 @@ function ConnectedGitHubConnector({
           )}
         </div>
       )}
-      {/* Conflict Resolution Buttons */}
+      {/* Conflict Resolver */}
       {conflicts.length > 0 && (
-        <div className="mt-3 p-3 rounded-md border border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-900/20">
-          <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-3">
-            {conflicts.length} file{conflicts.length > 1 ? "s" : ""} with merge
-            conflicts: {conflicts.join(", ")}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              onClick={resolveWithAI}
-              disabled={isCancellingSync || isResolving}
-            >
-              {isResolving ? "Resolving..." : "Resolve merge conflicts with AI"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleCancelSync}
-              disabled={isCancellingSync || isResolving}
-            >
-              {isCancellingSync ? "Cancelling..." : "Cancel sync"}
-            </Button>
-          </div>
-        </div>
+        //show a message that there are conflicts and to resolve them in Editor
+        <p className="text-sm text-red-600">
+          There are conflicts in the repository. Please resolve them in the
+          editor.
+        </p>
       )}
       {rebaseStatusMessage && (
         <p className="text-sm text-gray-700 dark:text-gray-300 mt-2">
@@ -1082,7 +997,7 @@ export function UnconnectedGitHubConnector({
                   </Label>
                   <Select
                     value={selectedRepo}
-                    onValueChange={(v) => setSelectedRepo(v ?? "")}
+                    onValueChange={setSelectedRepo}
                     disabled={isLoadingRepos}
                   >
                     <SelectTrigger
@@ -1122,7 +1037,7 @@ export function UnconnectedGitHubConnector({
                       if (value === "custom") {
                         setBranchInputMode("custom");
                         setCustomBranchName("");
-                      } else if (value) {
+                      } else {
                         setBranchInputMode("select");
                         setSelectedBranch(value);
                       }

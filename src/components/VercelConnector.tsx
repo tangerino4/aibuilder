@@ -578,7 +578,7 @@ function UnconnectedVercelConnector({
                   </Label>
                   <Select
                     value={selectedProject}
-                    onValueChange={(v) => setSelectedProject(v ?? "")}
+                    onValueChange={setSelectedProject}
                     disabled={isLoadingProjects}
                   >
                     <SelectTrigger

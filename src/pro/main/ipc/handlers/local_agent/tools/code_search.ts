@@ -76,8 +76,8 @@ export const codeSearchTool: ToolDefinition<z.infer<typeof codeSearchSchema>> =
     inputSchema: codeSearchSchema,
     defaultConsent: "always",
 
-    // Requires Dyad Pro engine API
-    isEnabled: (ctx) => ctx.isDyadPro,
+    // Disable in Basic Agent mode (free tier) - requires engine
+    isEnabled: (ctx) => !ctx.isBasicAgentMode,
 
     getConsentPreview: (args) => `Search for "${args.query}"`,
 

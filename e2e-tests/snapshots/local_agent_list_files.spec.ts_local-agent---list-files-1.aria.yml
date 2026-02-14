@@ -1,5 +1,4 @@
-- button "src - src/App.tsx - src/main.tsx - src/vite-env.d.ts (3 files total)" [expanded]:
+- 'button "List Files: src"':
   - img
-  - text: ""
   - img
-  - text: ""
+- text: "- src/App.tsx - src/main.tsx - src/vite-env.d.ts (3 files total)"

@@ -4,7 +4,6 @@ import { ProModeSelector } from "./ProModeSelector";
 import { ChatModeSelector } from "./ChatModeSelector";
 import { McpToolsPicker } from "@/components/McpToolsPicker";
 import { useSettings } from "@/hooks/useSettings";
-import { useMcp } from "@/hooks/useMcp";
 
 export function ChatInputControls({
   showContextFilesPicker = false,
@@ -12,21 +11,11 @@ export function ChatInputControls({
   showContextFilesPicker?: boolean;
 }) {
   const { settings } = useSettings();
-  const { servers } = useMcp();
-  const enabledMcpServersCount = servers.filter((s) => s.enabled).length;
-
-  // Show MCP tools picker when:
-  // 1. The enableMcpServersForBuildMode experiment is on AND
-  // 2. Mode is "build" AND there are enabled MCP servers
-  const showMcpToolsPicker =
-    !!settings?.enableMcpServersForBuildMode &&
-    settings?.selectedChatMode === "build" &&
-    enabledMcpServersCount > 0;
 
   return (
-    <div className="flex items-center">
+    <div className="flex">
       <ChatModeSelector />
-      {showMcpToolsPicker && (
+      {settings?.selectedChatMode === "agent" && (
         <>
           <div className="w-1.5"></div>
           <McpToolsPicker />
@@ -34,8 +23,15 @@ export function ChatInputControls({
       )}
       <div className="w-1.5"></div>
       <ModelPicker />
+      <div className="w-1.5"></div>
       <ProModeSelector />
-      {showContextFilesPicker && <ContextFilesPicker />}
+      <div className="w-1"></div>
+      {showContextFilesPicker && (
+        <>
+          <ContextFilesPicker />
+          <div className="w-0.5"></div>
+        </>
+      )}
     </div>
   );
 }

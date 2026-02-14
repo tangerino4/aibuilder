@@ -1,6 +1,8 @@
 - paragraph: "Connected to GitHub Repo:"
 - text: testuser/test-new-repo-custom
-- combobox: new-branch
+- combobox:
+  - img
+  - text: "Branch: new-branch"
 - button "Branch actions":
   - img
 - img

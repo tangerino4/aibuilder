@@ -8,7 +8,7 @@ const MINIMAL_APP = "minimal-with-ai-rules";
 test("problems auto-fix - enabled", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
   await po.importApp(MINIMAL_APP);
-  await po.previewPanel.expectPreviewIframeIsVisible();
+  await po.expectPreviewIframeIsVisible();
 
   await po.sendPrompt("tc=create-ts-errors");
 
@@ -21,7 +21,7 @@ test("problems auto-fix - enabled", async ({ po }) => {
 test("problems auto-fix - gives up after 2 attempts", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
   await po.importApp(MINIMAL_APP);
-  await po.previewPanel.expectPreviewIframeIsVisible();
+  await po.expectPreviewIframeIsVisible();
 
   await po.sendPrompt("tc=create-unfixable-ts-errors");
 
@@ -38,7 +38,7 @@ test("problems auto-fix - gives up after 2 attempts", async ({ po }) => {
 test("problems auto-fix - complex delete-rename-write", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
   await po.importApp(MINIMAL_APP);
-  await po.previewPanel.expectPreviewIframeIsVisible();
+  await po.expectPreviewIframeIsVisible();
 
   await po.sendPrompt("tc=create-ts-errors-complex");
 
@@ -51,7 +51,7 @@ test("problems auto-fix - complex delete-rename-write", async ({ po }) => {
 test("problems auto-fix - disabled", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: false });
   await po.importApp(MINIMAL_APP);
-  await po.previewPanel.expectPreviewIframeIsVisible();
+  await po.expectPreviewIframeIsVisible();
 
   await po.sendPrompt("tc=create-ts-errors");
 
@@ -61,7 +61,7 @@ test("problems auto-fix - disabled", async ({ po }) => {
 testSkipIfWindows("problems - fix all", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
   await po.importApp(MINIMAL_APP);
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const badFilePath = path.join(appPath, "src", "bad-file.tsx");
   fs.writeFileSync(
     badFilePath,
@@ -73,12 +73,11 @@ nonExistentFunction3();
 export default App;
 `,
   );
-  await po.appManagement.ensurePnpmInstall();
+  await po.ensurePnpmInstall();
 
   await po.sendPrompt("tc=create-ts-errors");
-  await po.previewPanel.selectPreviewMode("problems");
-  await po.previewPanel.clickFixAllProblems();
-  await po.chatActions.waitForChatCompletion();
+  await po.selectPreviewMode("problems");
+  await po.clickFixAllProblems();
 
   await po.snapshotServerDump("last-message");
   await po.snapshotMessages({ replaceDumpPath: true });
@@ -91,7 +90,7 @@ testSkipIfWindows(
     await po.importApp(MINIMAL_APP);
 
     // Create multiple TS errors in one file
-    const appPath = await po.appManagement.getCurrentAppPath();
+    const appPath = await po.getCurrentAppPath();
     const badFilePath = path.join(appPath, "src", "bad-file.tsx");
     fs.writeFileSync(
       badFilePath,
@@ -104,17 +103,17 @@ export default App;
 `,
     );
 
-    await po.appManagement.ensurePnpmInstall();
+    await po.ensurePnpmInstall();
 
     // Trigger creation of problems and open problems panel
     // await po.sendPrompt("tc=create-ts-errors");
-    await po.previewPanel.selectPreviewMode("problems");
-    await po.previewPanel.clickRecheckProblems();
+    await po.selectPreviewMode("problems");
+    await po.clickRecheckProblems();
 
     // Initially, all selected: button shows Fix X problems and Clear all is visible
     const fixButton = po.page.getByTestId("fix-all-button");
     await expect(fixButton).toBeVisible();
-    await expect(fixButton).toContainText(/Fix \d+ problem\(s\)/);
+    await expect(fixButton).toContainText(/Fix \d+ problems/);
 
     // Click first two rows to toggle off (deselect)
     const rows = po.page.getByTestId("problem-row");
@@ -124,7 +123,7 @@ export default App;
     await rows.nth(1).click();
 
     // Button should update to reflect remaining selected
-    await expect(fixButton).toContainText(/Fix 1 problem\(s\)/);
+    await expect(fixButton).toContainText(/Fix 1 problem/);
 
     // Clear all should switch to Select all when none selected
     // Deselect remaining rows
@@ -141,10 +140,10 @@ export default App;
     await selectButton.click();
     // Unselect the second row
     await rows.nth(1).click();
-    await expect(fixButton).toContainText(/Fix 2 problem\(s\)/);
+    await expect(fixButton).toContainText(/Fix 2 problems/);
 
     await fixButton.click();
-    await po.chatActions.waitForChatCompletion();
+    await po.waitForChatCompletion();
     await po.snapshotServerDump("last-message");
     await po.snapshotMessages({ replaceDumpPath: true });
   },
@@ -154,7 +153,7 @@ testSkipIfWindows("problems - manual edit (react/vite)", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
   await po.sendPrompt("tc=1");
 
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const badFilePath = path.join(appPath, "src", "bad-file.tsx");
   fs.writeFileSync(
     badFilePath,
@@ -164,27 +163,27 @@ nonExistentFunction();
 export default App;
 `,
   );
-  await po.appManagement.ensurePnpmInstall();
-  await po.previewPanel.clickTogglePreviewPanel();
+  await po.ensurePnpmInstall();
+  await po.clickTogglePreviewPanel();
 
-  await po.previewPanel.selectPreviewMode("problems");
+  await po.selectPreviewMode("problems");
   const fixButton = po.page.getByTestId("fix-all-button");
   await expect(fixButton).toBeEnabled({ timeout: Timeout.LONG });
-  await expect(fixButton).toContainText(/Fix 1 problem\(s\)/);
+  await expect(fixButton).toContainText(/Fix 1 problem/);
 
   fs.unlinkSync(badFilePath);
 
-  await po.previewPanel.clickRecheckProblems();
+  await po.clickRecheckProblems();
   await expect(fixButton).toBeDisabled({ timeout: Timeout.LONG });
-  await expect(fixButton).toContainText(/Fix 0 problem\(s\)/);
+  await expect(fixButton).toContainText(/Fix 0 problems/);
 });
 
 testSkipIfWindows("problems - manual edit (next.js)", async ({ po }) => {
   await po.setUp({ enableAutoFixProblems: true });
-  await po.navigation.goToHubAndSelectTemplate("Next.js Template");
+  await po.goToHubAndSelectTemplate("Next.js Template");
   await po.sendPrompt("tc=1");
 
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const badFilePath = path.join(appPath, "src", "bad-file.tsx");
   fs.writeFileSync(
     badFilePath,
@@ -194,17 +193,17 @@ testSkipIfWindows("problems - manual edit (next.js)", async ({ po }) => {
   export default App;
   `,
   );
-  await po.appManagement.ensurePnpmInstall();
-  await po.previewPanel.clickTogglePreviewPanel();
+  await po.ensurePnpmInstall();
+  await po.clickTogglePreviewPanel();
 
-  await po.previewPanel.selectPreviewMode("problems");
+  await po.selectPreviewMode("problems");
   const fixButton = po.page.getByTestId("fix-all-button");
   await expect(fixButton).toBeEnabled({ timeout: Timeout.LONG });
-  await expect(fixButton).toContainText(/Fix 1 problem\(s\)/);
+  await expect(fixButton).toContainText(/Fix 1 problem/);
 
   fs.unlinkSync(badFilePath);
 
-  await po.previewPanel.clickRecheckProblems();
+  await po.clickRecheckProblems();
   await expect(fixButton).toBeDisabled({ timeout: Timeout.LONG });
-  await expect(fixButton).toContainText(/Fix 0 problem\(s\)/);
+  await expect(fixButton).toContainText(/Fix 0 problems/);
 });

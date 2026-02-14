@@ -1,26 +1,30 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useCallback } from "react";
+import { useAtom } from "jotai";
+import { appsListAtom } from "@/atoms/appAtoms";
 import { ipc } from "@/ipc/types";
-import { queryKeys } from "@/lib/queryKeys";
 
 export function useLoadApps() {
-  const queryClient = useQueryClient();
+  const [apps, setApps] = useAtom(appsListAtom);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: queryKeys.apps.all,
-    queryFn: async () => {
+  const refreshApps = useCallback(async () => {
+    setLoading(true);
+    try {
       const appListResponse = await ipc.app.listApps();
-      return appListResponse.apps;
-    },
-  });
+      setApps(appListResponse.apps);
+      setError(null);
+    } catch (error) {
+      console.error("Error refreshing apps:", error);
+      setError(error instanceof Error ? error : new Error(String(error)));
+    } finally {
+      setLoading(false);
+    }
+  }, [setApps, setError, setLoading]);
 
-  const refreshApps = () => {
-    return queryClient.invalidateQueries({ queryKey: queryKeys.apps.all });
-  };
+  useEffect(() => {
+    refreshApps();
+  }, [refreshApps]);
 
-  return {
-    apps: data ?? [],
-    loading: isLoading,
-    error: error ?? null,
-    refreshApps,
-  };
+  return { apps, loading, error, refreshApps };
 }

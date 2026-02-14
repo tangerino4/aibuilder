@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +12,11 @@ import {
 } from "@/components/ui/dialog";
 import { useCreateApp } from "@/hooks/useCreateApp";
 import { useCheckName } from "@/hooks/useCheckName";
+import { useSetAtom } from "jotai";
+import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { NEON_TEMPLATE_IDS, Template } from "@/shared/templates";
-import { useSelectChat } from "@/hooks/useSelectChat";
+
+import { useRouter } from "@tanstack/react-router";
 
 import { Loader2 } from "lucide-react";
 import { neonTemplateHook } from "@/client_logic/template_hook";
@@ -31,12 +33,12 @@ export function CreateAppDialog({
   onOpenChange,
   template,
 }: CreateAppDialogProps) {
-  const { t } = useTranslation(["home", "common"]);
+  const setSelectedAppId = useSetAtom(selectedAppIdAtom);
   const [appName, setAppName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { createApp } = useCreateApp();
   const { data: nameCheckResult } = useCheckName(appName);
-  const { selectChat } = useSelectChat();
+  const router = useRouter();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -57,8 +59,12 @@ export function CreateAppDialog({
           appName: result.app.name,
         });
       }
-      // Selecting the new chat seeds recent tab order immediately.
-      selectChat({ chatId: result.chatId, appId: result.app.id });
+      setSelectedAppId(result.app.id);
+      // Navigate to the new app's first chat
+      router.navigate({
+        to: "/chat",
+        search: { id: result.chatId },
+      });
       setAppName("");
       onOpenChange(false);
     } catch (error) {
@@ -78,27 +84,27 @@ export function CreateAppDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{t("home:createNewApp")}</DialogTitle>
+          <DialogTitle>Create New App</DialogTitle>
           <DialogDescription>
-            {t("home:createAppUsingTemplate", { template: template?.title })}
+            {`Create a new app using the ${template?.title} template.`}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit}>
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
-              <Label htmlFor="appName">{t("home:appName")}</Label>
+              <Label htmlFor="appName">App Name</Label>
               <Input
                 id="appName"
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
-                placeholder={t("home:enterAppName")}
+                placeholder="Enter app name..."
                 className={nameExists ? "border-red-500" : ""}
                 disabled={isSubmitting}
               />
               {nameExists && (
                 <p className="text-sm text-red-500">
-                  {t("home:appNameAlreadyExists")}
+                  An app with this name already exists
                 </p>
               )}
             </div>
@@ -111,7 +117,7 @@ export function CreateAppDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              {t("common:cancel")}
+              Cancel
             </Button>
             <Button
               type="submit"
@@ -121,7 +127,7 @@ export function CreateAppDialog({
               {isSubmitting && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              {isSubmitting ? t("common:creating") : t("home:createApp")}
+              {isSubmitting ? "Creating..." : "Create App"}
             </Button>
           </DialogFooter>
         </form>

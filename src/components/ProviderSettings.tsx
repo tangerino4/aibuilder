@@ -15,14 +15,8 @@ import { Skeleton } from "./ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { AlertTriangle } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,12 +27,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { CreateCustomProviderDialog } from "./CreateCustomProviderDialog";
 
 export function ProviderSettingsGrid() {
   const navigate = useNavigate();
-  const { t } = useTranslation(["settings", "common"]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingProvider, setEditingProvider] =
     useState<LanguageModelProvider | null>(null);
@@ -77,9 +75,7 @@ export function ProviderSettingsGrid() {
   if (isLoading) {
     return (
       <div className="p-6">
-        <h2 className="text-lg font-medium mb-6">
-          {t("settings:ai.providers")}
-        </h2>
+        <h2 className="text-lg font-medium mb-6">AI Providers</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5].map((i) => (
             <Card key={i} className="border-border">
@@ -97,14 +93,12 @@ export function ProviderSettingsGrid() {
   if (error) {
     return (
       <div className="p-6">
-        <h2 className="text-lg font-medium mb-6">
-          {t("settings:ai.providers")}
-        </h2>
+        <h2 className="text-lg font-medium mb-6">AI Providers</h2>
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>{t("common:error")}</AlertTitle>
+          <AlertTitle>Error</AlertTitle>
           <AlertDescription>
-            {t("settings:ai.failedToLoadProviders", { message: error.message })}
+            Failed to load AI providers: {error.message}
           </AlertDescription>
         </Alert>
       </div>
@@ -113,7 +107,7 @@ export function ProviderSettingsGrid() {
 
   return (
     <div className="p-6">
-      <h2 className="text-lg font-medium mb-6">{t("settings:ai.providers")}</h2>
+      <h2 className="text-lg font-medium mb-6">AI Providers</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {providers
           ?.filter((p) => p.type !== "local")
@@ -135,40 +129,32 @@ export function ProviderSettingsGrid() {
                       onClick={(e) => e.stopPropagation()}
                     >
                       <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              data-testid="edit-custom-provider"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 hover:bg-muted rounded-md"
-                              onClick={() => handleEditProvider(provider)}
-                            />
-                          }
-                        >
-                          <Edit className="h-4 w-4" />
+                        <TooltipTrigger asChild>
+                          <Button
+                            data-testid="edit-custom-provider"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 hover:bg-muted rounded-md"
+                            onClick={() => handleEditProvider(provider)}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          {t("settings:ai.editProvider")}
-                        </TooltipContent>
+                        <TooltipContent>Edit Provider</TooltipContent>
                       </Tooltip>
                       <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <Button
-                              data-testid="delete-custom-provider"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md"
-                              onClick={() => setProviderToDelete(provider.id)}
-                            />
-                          }
-                        >
-                          <Trash2 className="h-4 w-4" />
+                        <TooltipTrigger asChild>
+                          <Button
+                            data-testid="delete-custom-provider"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md"
+                            onClick={() => setProviderToDelete(provider.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          {t("settings:ai.deleteProvider")}
-                        </TooltipContent>
+                        <TooltipContent>Delete Provider</TooltipContent>
                       </Tooltip>
                     </div>
                   )}
@@ -176,11 +162,11 @@ export function ProviderSettingsGrid() {
                     {provider.name}
                     {isProviderSetup(provider.id) ? (
                       <span className="ml-3 text-sm font-medium text-green-500 bg-green-50 dark:bg-green-900/30 border border-green-500/50 dark:border-green-500/50 px-2 py-1 rounded-full">
-                        {t("common:ready")}
+                        Ready
                       </span>
                     ) : (
                       <span className="text-sm text-gray-500 bg-gray-50 dark:bg-gray-900 dark:text-gray-300 px-2 py-1 rounded-full">
-                        {t("common:needsSetup")}
+                        Needs Setup
                       </span>
                     )}
                   </CardTitle>
@@ -188,7 +174,7 @@ export function ProviderSettingsGrid() {
                     {provider.hasFreeTier && (
                       <span className="text-blue-600 mt-2 dark:text-blue-400 text-sm font-medium bg-blue-100 dark:bg-blue-900/30 px-2 py-1 rounded-full inline-flex items-center">
                         <GiftIcon className="w-4 h-4 mr-1" />
-                        {t("settings:ai.freeTierAvailable")}
+                        Free tier available
                       </span>
                     )}
                   </CardDescription>
@@ -205,10 +191,10 @@ export function ProviderSettingsGrid() {
           <CardHeader className="p-4 flex flex-col items-center justify-center h-full">
             <PlusIcon className="h-8 w-8 text-muted-foreground mb-2" />
             <CardTitle className="text-lg font-medium text-center">
-              {t("settings:ai.addCustomProvider")}
+              Add custom provider
             </CardTitle>
             <CardDescription className="text-center">
-              {t("settings:ai.connectCustomEndpoint")}
+              Connect to a custom LLM API endpoint
             </CardDescription>
           </CardHeader>
         </Card>
@@ -234,24 +220,19 @@ export function ProviderSettingsGrid() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("settings:ai.deleteCustomProvider")}
-            </AlertDialogTitle>
+            <AlertDialogTitle>Delete Custom Provider</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("settings:ai.deleteProviderConfirmation")}
+              This will permanently delete this custom provider and all its
+              associated models. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>
-              {t("common:cancel")}
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteProvider}
               disabled={isDeleting}
             >
-              {isDeleting
-                ? t("common:deleting")
-                : t("settings:ai.deleteProviderAction")}
+              {isDeleting ? "Deleting..." : "Delete Provider"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

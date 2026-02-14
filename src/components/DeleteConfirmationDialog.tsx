@@ -1,5 +1,5 @@
-import { useTranslation } from "react-i18next";
 import React from "react";
+import { Button } from "@/components/ui/button";
 import { Trash2, Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -12,7 +12,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface DeleteConfirmationDialogProps {
   itemName: string;
@@ -29,42 +33,47 @@ export function DeleteConfirmationDialog({
   trigger,
   isDeleting = false,
 }: DeleteConfirmationDialogProps) {
-  const { t } = useTranslation(["home", "common"]);
   return (
     <AlertDialog>
       {trigger ? (
-        <AlertDialogTrigger>{trigger}</AlertDialogTrigger>
+        <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
       ) : (
-        <AlertDialogTrigger
-          className={buttonVariants({ variant: "ghost", size: "icon" })}
-          data-testid="delete-prompt-button"
-          disabled={isDeleting}
-          title={`${t("common:delete")} ${itemType.toLowerCase()}`}
-        >
-          <Trash2 className="h-4 w-4" />
-        </AlertDialogTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <AlertDialogTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                data-testid="delete-prompt-button"
+                disabled={isDeleting}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Delete {itemType.toLowerCase()}</p>
+          </TooltipContent>
+        </Tooltip>
       )}
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {t("home:deleteItemTitle", { itemType })}
-          </AlertDialogTitle>
+          <AlertDialogTitle>Delete {itemType}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("home:deleteItemConfirmation", { itemName })}
+            Are you sure you want to delete "{itemName}"? This action cannot be
+            undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>
-            {t("common:cancel")}
-          </AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={onDelete} disabled={isDeleting}>
             {isDeleting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                {t("common:deleting")}
+                Deleting...
               </>
             ) : (
-              t("common:delete")
+              "Delete"
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

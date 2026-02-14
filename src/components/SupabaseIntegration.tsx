@@ -1,23 +1,16 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 // We might need a Supabase icon here, but for now, let's use a generic one or text.
 // import { Supabase } from "lucide-react"; // Placeholder
 import { DatabaseZap, Trash2 } from "lucide-react"; // Using DatabaseZap as a placeholder
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
 import { useSettings } from "@/hooks/useSettings";
 import { useSupabase } from "@/hooks/useSupabase";
 import { showSuccess, showError } from "@/lib/toast";
 import { isSupabaseConnected } from "@/lib/schemas";
 
 export function SupabaseIntegration() {
-  const { t } = useTranslation(["home", "common"]);
   const { settings, updateSettings } = useSettings();
   const [isDisconnecting, setIsDisconnecting] = useState(false);
 
@@ -37,10 +30,10 @@ export function SupabaseIntegration() {
         enableSupabaseWriteSqlMigration: false,
       });
       if (result) {
-        showSuccess(t("integrations.supabase.disconnectedAll"));
+        showSuccess("Successfully disconnected all Supabase organizations");
         await refetchOrganizations();
       } else {
-        showError(t("integrations.supabase.failedDisconnect"));
+        showError("Failed to disconnect from Supabase");
       }
     } catch (err: any) {
       showError(
@@ -54,9 +47,9 @@ export function SupabaseIntegration() {
   const handleDeleteOrganization = async (organizationSlug: string) => {
     try {
       await deleteOrganization({ organizationSlug });
-      showSuccess(t("integrations.supabase.orgDisconnected"));
+      showSuccess("Organization disconnected successfully");
     } catch (err: any) {
-      showError(err.message || t("integrations.supabase.failedDisconnect"));
+      showError(err.message || "Failed to disconnect organization");
     }
   };
 
@@ -65,7 +58,7 @@ export function SupabaseIntegration() {
       await updateSettings({
         enableSupabaseWriteSqlMigration: enabled,
       });
-      showSuccess(t("integrations.supabase.settingUpdated"));
+      showSuccess("Setting updated");
     } catch (err: any) {
       showError(err.message || "Failed to update setting");
     }
@@ -91,12 +84,11 @@ export function SupabaseIntegration() {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t("integrations.supabase.title")}
+            Supabase Integration
           </h3>
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            {t("integrations.supabase.organizationsConnected", {
-              count: organizations.length,
-            })}
+            {organizations.length} organization
+            {organizations.length !== 1 ? "s" : ""} connected to Supabase.
           </p>
         </div>
         <Button
@@ -106,9 +98,7 @@ export function SupabaseIntegration() {
           disabled={isDisconnecting}
           className="flex items-center gap-2"
         >
-          {isDisconnecting
-            ? t("common:disconnecting")
-            : t("integrations.supabase.disconnectAll")}
+          {isDisconnecting ? "Disconnecting..." : "Disconnect All"}
           <DatabaseZap className="h-4 w-4" />
         </Button>
       </div>
@@ -130,26 +120,16 @@ export function SupabaseIntegration() {
                 </span>
               )}
             </div>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-muted-foreground hover:text-destructive shrink-0"
-                    onClick={() =>
-                      handleDeleteOrganization(org.organizationSlug)
-                    }
-                  />
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5 mr-1" />
-                <span className="text-xs">Disconnect</span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {t("integrations.supabase.disconnectOrganization")}
-              </TooltipContent>
-            </Tooltip>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-muted-foreground hover:text-destructive shrink-0"
+              onClick={() => handleDeleteOrganization(org.organizationSlug)}
+              title="Disconnect organization"
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1" />
+              <span className="text-xs">Disconnect</span>
+            </Button>
           </div>
         ))}
       </div>
@@ -158,7 +138,6 @@ export function SupabaseIntegration() {
         <div className="flex items-center space-x-3">
           <Switch
             id="supabase-migrations"
-            aria-label="Write SQL migration files"
             checked={!!settings?.enableSupabaseWriteSqlMigration}
             onCheckedChange={handleMigrationSettingChange}
           />
@@ -167,10 +146,13 @@ export function SupabaseIntegration() {
               htmlFor="supabase-migrations"
               className="text-sm font-medium"
             >
-              {t("integrations.supabase.writeSqlMigrations")}
+              Write SQL migration files
             </Label>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {t("integrations.supabase.writeSqlDescription")}
+              Generate SQL migration files when modifying your Supabase schema.
+              This helps you track database changes in version control, though
+              these files aren't used for chat context, which uses the live
+              schema.
             </p>
           </div>
         </div>
@@ -180,7 +162,6 @@ export function SupabaseIntegration() {
         <div className="flex items-center space-x-3">
           <Switch
             id="skip-prune-edge-functions"
-            aria-label="Keep extra Supabase edge functions"
             checked={!!settings?.skipPruneEdgeFunctions}
             onCheckedChange={handleSkipPruneSettingChange}
           />

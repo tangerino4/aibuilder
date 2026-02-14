@@ -1,11 +1,11 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { ipc } from "@/ipc/types";
-import type { ListedApp } from "@/ipc/types/app";
 import { showError, showSuccess } from "@/lib/toast";
-import { queryKeys } from "@/lib/queryKeys";
+import { useAtom } from "jotai";
+import { appsListAtom } from "@/atoms/appAtoms";
 
 export function useAddAppToFavorite() {
-  const queryClient = useQueryClient();
+  const [_, setApps] = useAtom(appsListAtom);
 
   const mutation = useMutation<boolean, Error, number>({
     mutationFn: async (appId: number): Promise<boolean> => {
@@ -13,8 +13,8 @@ export function useAddAppToFavorite() {
       return result.isFavorite;
     },
     onSuccess: (newIsFavorite, appId) => {
-      queryClient.setQueryData<ListedApp[]>(queryKeys.apps.all, (oldApps) =>
-        oldApps?.map((app) =>
+      setApps((currentApps) =>
+        currentApps.map((app) =>
           app.id === appId ? { ...app, isFavorite: newIsFavorite } : app,
         ),
       );

@@ -24,7 +24,12 @@
   - strong: Relevant Files
   - text: ":"
   - code: "`src/api/users.ts`"
-- button "file1.txt file1.txt Edit"
+- img
+- text: file1.txt
+- button "Edit":
+  - img
+- img
+- text: file1.txt
 - paragraph: More EOM
 - button:
   - img

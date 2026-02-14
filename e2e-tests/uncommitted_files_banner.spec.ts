@@ -16,7 +16,7 @@ const runUncommittedFilesBannerTest = async (
   await po.setUp({ disableNativeGit: !nativeGit });
   await po.sendPrompt("tc=basic");
 
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   if (!appPath) {
     throw new Error("No app path found");
   }
@@ -76,7 +76,7 @@ const runUncommittedFilesBannerTest = async (
   await po.page.getByTestId("commit-button").click();
 
   // Wait for success toast
-  await po.toastNotifications.waitForToast("success");
+  await po.waitForToast("success");
 
   // The dialog should close
   await expect(po.page.getByTestId("commit-dialog")).not.toBeVisible();

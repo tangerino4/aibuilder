@@ -13,13 +13,11 @@ import {
   selectedAppIdAtom,
 } from "@/atoms/appAtoms";
 import { useSettings } from "@/hooks/useSettings";
-import { DEFAULT_ZOOM_LEVEL } from "@/lib/schemas";
+import type { ZoomLevel } from "@/lib/schemas";
 import { selectedComponentsPreviewAtom } from "@/atoms/previewAtoms";
 import { chatInputValueAtom } from "@/atoms/chatAtoms";
-import { usePlanEvents } from "@/hooks/usePlanEvents";
-import { useZoomShortcuts } from "@/hooks/useZoomShortcuts";
-import i18n from "@/i18n";
-import { LanguageSchema } from "@/lib/schemas";
+
+const DEFAULT_ZOOM_LEVEL: ZoomLevel = "100";
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   const { refreshAppIframe } = useRunApp();
@@ -33,12 +31,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   const setChatInput = useSetAtom(chatInputValueAtom);
   const selectedAppId = useAtomValue(selectedAppIdAtom);
   const setConsoleEntries = useSetAtom(appConsoleEntriesAtom);
-
-  // Initialize plan events listener
-  usePlanEvents();
-
-  // Zoom keyboard shortcuts (Ctrl/Cmd + =/- /0)
-  useZoomShortcuts();
 
   useEffect(() => {
     const zoomLevel = settings?.zoomLevel ?? DEFAULT_ZOOM_LEVEL;
@@ -64,16 +56,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
     return () => {};
   }, [settings?.zoomLevel]);
-
-  // Sync i18n language with persisted user setting
-  useEffect(() => {
-    const parsed = LanguageSchema.safeParse(settings?.language);
-    const language = parsed.success ? parsed.data : "en";
-    if (i18n.language !== language) {
-      i18n.changeLanguage(language);
-    }
-  }, [settings?.language]);
-
   // Global keyboard listener for refresh events
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -114,10 +96,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             >
               {children}
             </div>
-            <Toaster
-              richColors
-              duration={settings?.isTestMode ? 500 : undefined}
-            />
+            <Toaster richColors />
           </SidebarProvider>
         </DeepLinkProvider>
       </ThemeProvider>

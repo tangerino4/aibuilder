@@ -1,4 +1,4 @@
-import { dialog, ipcMain } from "electron";
+import { dialog } from "electron";
 import { execSync } from "child_process";
 import { platform, arch } from "os";
 import fixPath from "fix-path";
@@ -9,50 +9,10 @@ import { join } from "path";
 import { readSettings } from "../../main/settings";
 import { createTypedHandler } from "./base";
 import { systemContracts } from "../types/system";
-import { IS_TEST_BUILD } from "../utils/test_utils";
 
 const logger = log.scope("node_handlers");
 
-// Test-only: Mock state for Node.js installation status
-// null = use real check, true = mock as installed, false = mock as not installed
-let mockNodeInstalled: boolean | null = null;
-
-function getNodeDownloadUrl(): string {
-  // In E2E test mode, return a placeholder URL to avoid actual Node.js downloads.
-  // This URL is never actually fetched since open-external-url is also skipped in test mode.
-  if (IS_TEST_BUILD) {
-    return "https://example.com/fake-node-installer.pkg";
-  }
-
-  // Default to mac download url.
-  let nodeDownloadUrl = "https://nodejs.org/dist/v22.14.0/node-v22.14.0.pkg";
-  if (platform() == "win32") {
-    if (arch() === "arm64" || arch() === "arm") {
-      nodeDownloadUrl =
-        "https://nodejs.org/dist/v22.14.0/node-v22.14.0-arm64.msi";
-    } else {
-      // x64 is the most common architecture for Windows so it's the
-      // default download url.
-      nodeDownloadUrl =
-        "https://nodejs.org/dist/v22.14.0/node-v22.14.0-x64.msi";
-    }
-  }
-  return nodeDownloadUrl;
-}
-
 export function registerNodeHandlers() {
-  // Test-only handler to control Node.js mock state
-  // Guarded by IS_TEST_BUILD constant
-  if (IS_TEST_BUILD) {
-    ipcMain.handle(
-      "test:set-node-mock",
-      async (_, { installed }: { installed: boolean | null }) => {
-        logger.log("test:set-node-mock called with installed:", installed);
-        mockNodeInstalled = installed;
-      },
-    );
-  }
-
   createTypedHandler(systemContracts.getNodejsStatus, async () => {
     logger.log(
       "handling ipc: nodejs-status for platform:",
@@ -60,22 +20,6 @@ export function registerNodeHandlers() {
       "and arch:",
       arch(),
     );
-
-    const nodeDownloadUrl = getNodeDownloadUrl();
-
-    // Test-only: Return mock state if set
-    if (IS_TEST_BUILD && mockNodeInstalled !== null) {
-      logger.log("Using mock Node.js status:", mockNodeInstalled);
-      if (mockNodeInstalled) {
-        return {
-          nodeVersion: "v22.14.0",
-          pnpmVersion: "9.0.0",
-          nodeDownloadUrl,
-        };
-      }
-      return { nodeVersion: null, pnpmVersion: null, nodeDownloadUrl };
-    }
-
     // Run checks in parallel
     const [nodeVersion, pnpmVersion] = await Promise.all([
       runShellCommand("node --version"),
@@ -86,6 +30,19 @@ export function registerNodeHandlers() {
         "pnpm --version || (corepack enable pnpm && pnpm --version) || (npm install -g pnpm@latest-10 && pnpm --version)",
       ),
     ]);
+    // Default to mac download url.
+    let nodeDownloadUrl = "https://nodejs.org/dist/v22.14.0/node-v22.14.0.pkg";
+    if (platform() == "win32") {
+      if (arch() === "arm64" || arch() === "arm") {
+        nodeDownloadUrl =
+          "https://nodejs.org/dist/v22.14.0/node-v22.14.0-arm64.msi";
+      } else {
+        // x64 is the most common architecture for Windows so it's the
+        // default download url.
+        nodeDownloadUrl =
+          "https://nodejs.org/dist/v22.14.0/node-v22.14.0-x64.msi";
+      }
+    }
     return { nodeVersion, pnpmVersion, nodeDownloadUrl };
   });
 

@@ -1,5 +1,10 @@
 - paragraph: Create a simple React component in src/components/Hello.tsx
-- button "file1.txt file1.txt Cancel" [aria-expanded="true"]
+- img
+- text: file1.txt
+- button "Cancel":
+  - img
+- img
+- text: file1.txt file1.txt
 - button [disabled]:
   - img
 - img

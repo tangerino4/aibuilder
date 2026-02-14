@@ -105,7 +105,6 @@ export type {
   ChangeAppLocationResult,
   ListAppsResponse,
   RenameBranchParams,
-  UpdateAppCommandsParams,
 } from "./app";
 
 // Chat types
@@ -244,11 +243,8 @@ export type {
   DeleteCustomThemeParams,
   ThemeGenerationMode,
   ThemeGenerationModel,
-  ThemeInputSource,
-  CrawlStatus,
   GenerateThemePromptParams,
   GenerateThemePromptResult,
-  GenerateThemeFromUrlParams,
   SaveThemeImageParams,
   SaveThemeImageResult,
   CleanupThemeImagesParams,
@@ -280,12 +276,7 @@ export type {
 export type { SecurityReviewResult } from "./security";
 
 // Misc types
-export type {
-  SessionDebugBundle,
-  DeepLinkData,
-  AppOutput,
-  EnvVar,
-} from "./misc";
+export type { ChatLogsData, DeepLinkData, AppOutput, EnvVar } from "./misc";
 
 // Free agent quota types
 export type { FreeAgentQuotaStatus } from "./free_agent_quota";

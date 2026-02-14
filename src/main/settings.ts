@@ -2,12 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { getUserDataPath } from "../paths/paths";
 import {
-  StoredUserSettingsSchema,
   UserSettingsSchema,
   type UserSettings,
   Secret,
   VertexProviderSetting,
-  migrateStoredSettings,
 } from "../lib/schemas";
 import { safeStorage } from "electron";
 import { v4 as uuidv4 } from "uuid";
@@ -42,8 +40,6 @@ const DEFAULT_SETTINGS: UserSettings = {
   lastKnownPerformance: undefined,
   // Enabled by default in 0.33.0-beta.1
   enableNativeGit: true,
-  autoExpandPreviewPanel: true,
-  enableContextCompaction: true,
 };
 
 const SETTINGS_FILE = "user-settings.json";
@@ -167,16 +163,13 @@ export function readSettings(): UserSettings {
       }
     }
 
-    // Validate stored settings (allows deprecated values like "agent" chat mode)
-    const storedSettings = StoredUserSettingsSchema.parse(combinedSettings);
+    // Validate and merge with defaults
+    const validatedSettings = UserSettingsSchema.parse(combinedSettings);
     // "conservative" is deprecated, use undefined to use the default value
-    if (storedSettings.proSmartContextOption === "conservative") {
-      storedSettings.proSmartContextOption = undefined;
+    if (validatedSettings.proSmartContextOption === "conservative") {
+      validatedSettings.proSmartContextOption = undefined;
     }
-    // Migrate stored settings to active settings (converts deprecated values)
-    const migratedSettings = migrateStoredSettings(storedSettings);
-    // Validate the migrated settings against the active schema
-    return UserSettingsSchema.parse(migratedSettings);
+    return validatedSettings;
   } catch (error) {
     logger.error("Error reading settings:", error);
     return DEFAULT_SETTINGS;
@@ -247,8 +240,7 @@ export function writeSettings(settings: Partial<UserSettings>): void {
         v.serviceAccountKey = encrypt(v.serviceAccountKey.value);
       }
     }
-    // Use StoredUserSettingsSchema for writing to maintain backwards compatibility
-    const validatedSettings = StoredUserSettingsSchema.parse(newSettings);
+    const validatedSettings = UserSettingsSchema.parse(newSettings);
     fs.writeFileSync(filePath, JSON.stringify(validatedSettings, null, 2));
   } catch (error) {
     logger.error("Error writing settings:", error);
@@ -256,22 +248,21 @@ export function writeSettings(settings: Partial<UserSettings>): void {
 }
 
 export function encrypt(data: string): Secret {
-  const trimmed = data.trim();
   if (safeStorage.isEncryptionAvailable() && !IS_TEST_BUILD) {
     return {
-      value: safeStorage.encryptString(trimmed).toString("base64"),
+      value: safeStorage.encryptString(data).toString("base64"),
       encryptionType: "electron-safe-storage",
     };
   }
   return {
-    value: trimmed,
+    value: data,
     encryptionType: "plaintext",
   };
 }
 
 export function decrypt(data: Secret): string {
   if (data.encryptionType === "electron-safe-storage") {
-    return safeStorage.decryptString(Buffer.from(data.value, "base64")).trim();
+    return safeStorage.decryptString(Buffer.from(data.value, "base64"));
   }
-  return data.value.trim();
+  return data.value;
 }

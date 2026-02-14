@@ -2,7 +2,7 @@ import { test } from "./helpers/test_helper";
 
 test("can edit custom provider", async ({ po }) => {
   await po.setUp();
-  await po.navigation.goToSettingsTab();
+  await po.goToSettingsTab();
 
   // Create a provider first
 

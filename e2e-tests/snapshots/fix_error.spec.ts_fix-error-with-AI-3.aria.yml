@@ -1,14 +1,12 @@
 - paragraph: tc=create-error
 - paragraph: I will intentionally add an error
-- 'button "Index.tsx src/pages/Index.tsx Edit Summary: intentionally add an error"':
+- img
+- text: Index.tsx
+- button "Edit":
   - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-  - text: ""
-- button "Copy":
+- img
+- text: "src/pages/Index.tsx Summary: intentionally add an error"
+- button:
   - img
 - img
 - text: Approved
@@ -23,18 +21,15 @@
   - link /http:\/\/localhost:\d+\/src\/pages\/Index\.tsx:6:6/:
     - /url: /http:\/\/localhost:\d+\/src\/pages\/Index\.tsx:6:6/
   - text: )
-- button "Copy":
-  - img
-  - text: ""
+- text: plaintext
 - code: Fixing the error...
-- button "Index.tsx src/pages/Index.tsx Edit":
+- img
+- text: Index.tsx
+- button "Edit":
   - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-- button "Copy":
+- img
+- text: src/pages/Index.tsx
+- button:
   - img
 - img
 - text: Approved
@@ -46,7 +41,5 @@
 - text: wrote 1 file(s)
 - button "Undo":
   - img
-  - text: ""
 - button "Retry":
   - img
-  - text: ""

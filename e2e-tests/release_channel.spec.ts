@@ -4,21 +4,21 @@ import { test } from "./helpers/test_helper";
 test("release channel - change from stable to beta and back", async ({
   po,
 }) => {
-  await po.navigation.goToSettingsTab();
+  await po.goToSettingsTab();
 
   // Change to beta channel
-  const beforeSettings1 = po.settings.recordSettings();
-  await po.settings.changeReleaseChannel("beta");
+  const beforeSettings1 = po.recordSettings();
+  await po.changeReleaseChannel("beta");
   await expect(
     po.page.getByRole("button", { name: "Restart Dyad" }),
   ).toBeVisible();
-  po.settings.snapshotSettingsDelta(beforeSettings1);
+  po.snapshotSettingsDelta(beforeSettings1);
 
   // Change back to stable channel
-  const beforeSettings2 = po.settings.recordSettings();
-  await po.settings.changeReleaseChannel("stable");
+  const beforeSettings2 = po.recordSettings();
+  await po.changeReleaseChannel("stable");
   await expect(
     po.page.getByRole("button", { name: "Download Stable" }),
   ).toBeVisible();
-  po.settings.snapshotSettingsDelta(beforeSettings2);
+  po.snapshotSettingsDelta(beforeSettings2);
 });

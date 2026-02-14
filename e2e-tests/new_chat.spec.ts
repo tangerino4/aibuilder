@@ -10,7 +10,7 @@ newChatTestCases.forEach(({ name, clickOptions }) => {
     await po.setUp();
     await po.sendPrompt("tc=chat1");
     await po.snapshotMessages();
-    await po.chatActions.clickNewChat(clickOptions);
+    await po.clickNewChat(clickOptions);
 
     // Make sure it's empty
     await po.snapshotMessages();

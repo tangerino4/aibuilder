@@ -5,11 +5,9 @@ import { useSettings } from "@/hooks/useSettings";
 import { showError, showSuccess } from "@/lib/toast";
 import { ipc } from "@/ipc/types";
 import { FolderOpen, RotateCcw, CheckCircle, AlertCircle } from "lucide-react";
-import { useTranslation } from "react-i18next";
 
 export function NodePathSelector() {
   const { settings, updateSettings } = useSettings();
-  const { t } = useTranslation("settings");
   const [isSelectingPath, setIsSelectingPath] = useState(false);
   const [nodeStatus, setNodeStatus] = useState<{
     version: string | null;
@@ -105,7 +103,9 @@ export function NodePathSelector() {
     <div className="space-y-4">
       <div className="space-y-2">
         <div className="flex gap-2">
-          <Label className="text-sm font-medium">{t("general.nodePath")}</Label>
+          <Label className="text-sm font-medium">
+            Node.js Path Configuration
+          </Label>
 
           <Button
             onClick={handleSelectNodePath}
@@ -115,9 +115,7 @@ export function NodePathSelector() {
             className="flex items-center gap-2"
           >
             <FolderOpen className="w-4 h-4" />
-            {isSelectingPath
-              ? t("general.selecting")
-              : t("general.browseForNode")}
+            {isSelectingPath ? "Selecting..." : "Browse for Node.js"}
           </Button>
 
           {isCustomPath && (
@@ -128,7 +126,7 @@ export function NodePathSelector() {
               className="flex items-center gap-2"
             >
               <RotateCcw className="w-4 h-4" />
-              {t("general.resetToDefault")}
+              Reset to Default
             </Button>
           )}
         </div>
@@ -137,9 +135,7 @@ export function NodePathSelector() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {isCustomPath
-                    ? t("general.customPath")
-                    : t("general.systemPath")}
+                  {isCustomPath ? "Custom Path:" : "System PATH:"}
                 </span>
                 {isCustomPath && (
                   <span className="px-2 py-0.5 text-xs bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300 rounded">
@@ -164,7 +160,7 @@ export function NodePathSelector() {
               ) : (
                 <div className="flex items-center gap-1 text-yellow-600 dark:text-yellow-400">
                   <AlertCircle className="w-4 h-4" />
-                  <span className="text-xs">{t("general.notFound")}</span>
+                  <span className="text-xs">Not found</span>
                 </div>
               )}
             </div>
@@ -174,10 +170,13 @@ export function NodePathSelector() {
         {/* Help Text */}
         <div className="text-sm text-gray-500 dark:text-gray-400">
           {nodeStatus.isValid ? (
-            <p>{t("general.nodeConfigured")}</p>
+            <p>Node.js is properly configured and ready to use.</p>
           ) : (
             <>
-              <p>{t("general.nodeSelectFolder")}</p>
+              <p>
+                Select the folder where Node.js is installed if it's not in your
+                system PATH.
+              </p>
             </>
           )}
         </div>

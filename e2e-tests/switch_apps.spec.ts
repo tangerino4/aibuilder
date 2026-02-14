@@ -4,10 +4,10 @@ import { expect } from "@playwright/test";
 test("switch apps", async ({ po }) => {
   await po.setUp();
   await po.sendPrompt("hi");
-  const firstAppName = await po.appManagement.getCurrentAppName();
+  const firstAppName = await po.getCurrentAppName();
 
-  await po.navigation.goToAppsTab();
+  await po.goToAppsTab();
   await po.sendPrompt("second-app");
-  const secondAppName = await po.appManagement.getCurrentAppName();
+  const secondAppName = await po.getCurrentAppName();
   expect(secondAppName).not.toBe(firstAppName);
 });

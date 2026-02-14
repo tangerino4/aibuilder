@@ -4,50 +4,26 @@
 - text: main.tsx Delete src/main.tsx
 - img
 - text: "App.tsx → main.tsx Rename From: src/App.tsx To: src/main.tsx"
-- 'button "main.tsx src/main.tsx Edit Summary: final main.tsx file."':
-  - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-  - text: ""
+- img
+- text: main.tsx
+- img
+- text: "src/main.tsx Summary: final main.tsx file."
 - paragraph: EOM
-- button "Auto-fix 1 problems":
-  - img
-  - text: ""
-  - img
-- 'button "bad-file.ts src/bad-file.ts Edit Summary: Fix remaining error."':
-  - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-  - text: ""
-- paragraph: "[[dyad-dump-path=*]]"
-- button "Auto-fix 1 problems":
-  - img
-  - text: ""
-  - img
-- 'button "bad-file.ts src/bad-file.ts Edit Summary: Fix remaining error."':
-  - img
-  - text: ""
-  - button "Edit":
-    - img
-    - text: ""
-  - img
-  - text: ""
-- paragraph: "[[dyad-dump-path=*]]"
-- button "Copy":
-  - img
 - img
-- text: test-model
+- text: Auto-fix1 problems
 - img
-- text: less than a minute ago
-- button "Undo":
-  - img
-  - text: ""
+- img
+- text: bad-file.ts
+- img
+- text: "src/bad-file.ts Summary: Fix remaining error."
+- paragraph: "[[dyad-dump-path=*]]"
+- img
+- text: Auto-fix1 problems
+- img
+- img
+- text: bad-file.ts
+- img
+- text: "src/bad-file.ts Summary: Fix remaining error."
+- paragraph: "[[dyad-dump-path=*]]"
 - button "Retry":
   - img
-  - text: ""

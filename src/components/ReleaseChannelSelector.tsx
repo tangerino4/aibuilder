@@ -10,11 +10,9 @@ import {
 import { toast } from "sonner";
 import { ipc } from "@/ipc/types";
 import type { ReleaseChannel } from "@/lib/schemas";
-import { useTranslation } from "react-i18next";
 
 export function ReleaseChannelSelector() {
   const { settings, updateSettings } = useSettings();
-  const { t } = useTranslation("settings");
 
   if (!settings) {
     return null;
@@ -54,23 +52,24 @@ export function ReleaseChannelSelector() {
           htmlFor="release-channel"
           className="text-sm font-medium text-gray-700 dark:text-gray-300"
         >
-          {t("general.releaseChannel")}
+          Release Channel
         </label>
         <Select
           value={settings.releaseChannel}
-          onValueChange={(v) => v && handleReleaseChannelChange(v)}
+          onValueChange={handleReleaseChannelChange}
         >
           <SelectTrigger className="w-32" id="release-channel">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="stable">{t("general.stable")}</SelectItem>
-            <SelectItem value="beta">{t("general.beta")}</SelectItem>
+            <SelectItem value="stable">Stable</SelectItem>
+            <SelectItem value="beta">Beta</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div className="text-sm text-gray-500 dark:text-gray-400">
-        <p>{t("general.releaseChannelDescription")}</p>
+        <p>Stable is recommended for most users. </p>
+        <p>Beta receives more frequent updates but may have more bugs.</p>
       </div>
     </div>
   );

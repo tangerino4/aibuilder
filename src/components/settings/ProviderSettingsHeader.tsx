@@ -116,7 +116,7 @@ export function ProviderSettingsHeader({
         !isLoading &&
         (!isConfigured ? (
           <Popover defaultOpen>
-            <PopoverTrigger render={ConfigureButton} />
+            <PopoverTrigger asChild>{ConfigureButton}</PopoverTrigger>
             <PopoverContent
               side="bottom"
               align="center"

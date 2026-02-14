@@ -20,14 +20,13 @@ export function useChatModeToggle() {
     [isMac],
   );
 
-  // Function to toggle between chat modes
+  // Function to toggle between ask and build chat modes
   const toggleChatMode = useCallback(() => {
     if (!settings || !settings.selectedChatMode) return;
 
     const currentMode = settings.selectedChatMode;
-    // Migration on read ensures currentMode is never "agent"
     const modes = ChatModeSchema.options;
-    const currentIndex = modes.indexOf(currentMode);
+    const currentIndex = modes.indexOf(settings.selectedChatMode);
     const newMode = modes[(currentIndex + 1) % modes.length];
 
     updateSettings({ selectedChatMode: newMode });

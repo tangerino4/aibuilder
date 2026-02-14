@@ -13,26 +13,22 @@ import { testSkipIfWindows } from "./helpers/test_helper";
 testSkipIfWindows("local-agent - upload file to codebase", async ({ po }) => {
   await po.setUpDyadPro({ localAgent: true });
   await po.importApp("minimal");
-  await po.chatActions.selectLocalAgentMode();
+  await po.selectLocalAgentMode();
 
   // Open auxiliary actions menu
-  await po.chatActions
+  await po
     .getChatInputContainer()
     .getByTestId("auxiliary-actions-menu")
     .click();
 
-  // Click "Attach files" to open submenu
-  await po.page.getByRole("menuitem", { name: "Attach files" }).click();
-
-  // Wait for submenu content to be visible
-  const uploadItem = po.page.getByText("Upload file to codebase");
-  await expect(uploadItem).toBeVisible();
+  // Hover over "Attach files" to open submenu
+  await po.page.getByRole("menuitem", { name: "Attach files" }).hover();
 
   // Set up file chooser listener BEFORE clicking the menu item
   const fileChooserPromise = po.page.waitForEvent("filechooser");
 
   // Click the menu item to trigger the file picker
-  await uploadItem.click();
+  await po.page.getByText("Upload file to codebase").click();
 
   // Handle the file chooser dialog
   const fileChooser = await fileChooserPromise;
@@ -42,7 +38,7 @@ testSkipIfWindows("local-agent - upload file to codebase", async ({ po }) => {
   await po.sendPrompt("tc=local-agent/upload-to-codebase");
 
   // Verify the file was written to the codebase
-  const appPath = await po.appManagement.getCurrentAppPath();
+  const appPath = await po.getCurrentAppPath();
   const filePath = path.join(appPath, "assets", "uploaded-file.png");
 
   // The file should exist

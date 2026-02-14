@@ -1,77 +1,72 @@
-import { test, Timeout } from "./helpers/test_helper";
+import { test } from "./helpers/test_helper";
 import { expect } from "@playwright/test";
 
 test.describe("Favorite App Tests", () => {
-  test("Add app to favorite from app details", async ({ po }) => {
+  test("Add app to favorite", async ({ po }) => {
     await po.setUp({ autoApprove: true });
 
     // Create a test app
     await po.sendPrompt("create a test app");
-    await po.navigation.goToAppsTab();
+    await po.goToAppsTab();
 
     // Get the app name from the UI (randomly generated)
     const appItems = await po.page.getByTestId(/^app-list-item-/).all();
     expect(appItems.length).toBeGreaterThan(0);
     const firstAppItem = appItems[0];
+    const testId = await firstAppItem.getAttribute("data-testid");
+    const appName = testId!.replace("app-list-item-", "");
 
-    // Click on the app to go to app details
-    await firstAppItem.click();
+    // Get the app item (assuming it's not favorited initially)
+    const appItem = po.page.locator(`[data-testid="app-list-item-${appName}"]`);
+    await expect(appItem).toBeVisible();
 
-    // Wait for app details page to load
-    const appDetailsPage = po.page.getByTestId("app-details-page");
-    await expect(appDetailsPage).toBeVisible({ timeout: Timeout.MEDIUM });
-
-    // Click the favorite button in app details
-    const favoriteButton = appDetailsPage.locator(
-      '[data-testid="favorite-button"]',
-    );
+    // Click the favorite button
+    const favoriteButton = appItem
+      .locator("xpath=..")
+      .locator('[data-testid="favorite-button"]');
     await expect(favoriteButton).toBeVisible();
     await favoriteButton.click();
 
     // Check that the star is filled (favorited)
     const star = favoriteButton.locator("svg");
-    await expect(star).toHaveClass(/(?:^|\s)fill-\[#6c55dc\]/, {
-      timeout: Timeout.MEDIUM,
-    });
+    await expect(star).toHaveClass(/fill-\[#6c55dc\]/);
   });
 
-  test("Remove app from favorite from app details", async ({ po }) => {
+  test("Remove app from favorite", async ({ po }) => {
     await po.setUp({ autoApprove: true });
 
     // Create a test app
     await po.sendPrompt("create a test app");
-    await po.navigation.goToAppsTab();
+    await po.goToAppsTab();
 
     // Get the app name from the UI
     const appItems = await po.page.getByTestId(/^app-list-item-/).all();
     expect(appItems.length).toBeGreaterThan(0);
     const firstAppItem = appItems[0];
+    const testId = await firstAppItem.getAttribute("data-testid");
+    const appName = testId!.replace("app-list-item-", "");
 
-    // Click on the app to go to app details
-    await firstAppItem.click();
-
-    // Wait for app details page to load
-    const appDetailsPage = po.page.getByTestId("app-details-page");
-    await expect(appDetailsPage).toBeVisible({ timeout: Timeout.MEDIUM });
+    // Get the app item
+    const appItem = po.page.locator(`[data-testid="app-list-item-${appName}"]`);
 
     // First, add to favorite
-    const favoriteButton = appDetailsPage.locator(
-      '[data-testid="favorite-button"]',
-    );
+    const favoriteButton = appItem
+      .locator("xpath=..")
+      .locator('[data-testid="favorite-button"]');
     await favoriteButton.click();
 
     // Check that the star is filled (favorited)
     const star = favoriteButton.locator("svg");
-    await expect(star).toHaveClass(/(?:^|\s)fill-\[#6c55dc\]/, {
-      timeout: Timeout.MEDIUM,
-    });
+    await expect(star).toHaveClass(/fill-\[#6c55dc\]/);
 
     // Now, remove from favorite
-    await favoriteButton.click();
+    const unfavoriteButton = appItem
+      .locator("xpath=..")
+      .locator('[data-testid="favorite-button"]');
+    await expect(unfavoriteButton).toBeVisible();
+    await unfavoriteButton.click();
 
     // Check that the star is not filled (unfavorited)
-    await expect(star).not.toHaveClass(/(?:^|\s)fill-\[#6c55dc\]/, {
-      timeout: Timeout.MEDIUM,
-    });
+    await expect(star).not.toHaveClass(/fill-\[#6c55dc\]/);
   });
 });

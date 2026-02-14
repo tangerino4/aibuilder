@@ -38,30 +38,6 @@ function getSessionId(messages: any[]): string {
 }
 
 /**
- * Check if a message content contains a todo reminder pattern.
- * The todo reminder is injected by the outer loop when there are incomplete todos.
- */
-function isTodoReminderMessage(msg: any): boolean {
-  if (msg?.role !== "user") return false;
-  const content = Array.isArray(msg.content)
-    ? msg.content.find((p: any) => p.type === "text")?.text
-    : typeof msg.content === "string"
-      ? msg.content
-      : null;
-  // Note: This magic string must match the reminder text in prepare_step_utils.ts
-  // buildTodoReminderMessage(). Update both if the text changes.
-  return content?.includes("incomplete todo(s)") ?? false;
-}
-
-/**
- * Count the number of todo reminder messages in the conversation.
- * This determines which outer loop pass we're on.
- */
-function countTodoReminderMessages(messages: any[]): number {
-  return messages.filter(isTodoReminderMessage).length;
-}
-
-/**
  * Count the number of tool result messages AFTER the last user message
  * to determine which turn we're on for the current fixture.
  * This ensures each new user prompt (fixture trigger) starts fresh at turn 0.
@@ -123,9 +99,9 @@ async function loadFixture(fixtureName: string): Promise<LocalAgentFixture> {
     const module = require(fixturePath);
     const fixture = module.fixture as LocalAgentFixture;
 
-    if (!fixture || (!fixture.turns && !fixture.passes)) {
+    if (!fixture || !fixture.turns) {
       throw new Error(
-        `Invalid fixture: missing 'fixture' export or 'turns'/'passes' array`,
+        `Invalid fixture: missing 'fixture' export or 'turns' array`,
       );
     }
 
@@ -138,30 +114,6 @@ async function loadFixture(fixtureName: string): Promise<LocalAgentFixture> {
 }
 
 /**
- * Get the turns for the current pass from a fixture.
- * Supports both simple fixtures (with `turns`) and multi-pass fixtures (with `passes`).
- */
-function getTurnsForPass(
-  fixture: LocalAgentFixture,
-  passIndex: number,
-): Turn[] {
-  // If fixture uses passes, get the appropriate pass
-  if (fixture.passes && fixture.passes.length > 0) {
-    if (passIndex >= fixture.passes.length) {
-      // All passes exhausted
-      return [];
-    }
-    return fixture.passes[passIndex].turns;
-  }
-
-  // Simple fixture with turns - only valid for pass 0
-  if (passIndex > 0) {
-    return [];
-  }
-  return fixture.turns || [];
-}
-
-/**
  * Create a streaming chunk in OpenAI format
  */
 function createStreamChunk(
@@ -169,11 +121,6 @@ function createStreamChunk(
   role: string = "assistant",
   isLast: boolean = false,
   finishReason: string | null = null,
-  usage?: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-  },
 ) {
   const chunk: any = {
     id: `chatcmpl-${Date.now()}`,
@@ -188,20 +135,13 @@ function createStreamChunk(
       },
     ],
   };
-  if (isLast && usage) {
-    chunk.usage = usage;
-  }
   return `data: ${JSON.stringify(chunk)}\n\n${isLast ? "data: [DONE]\n\n" : ""}`;
 }
 
 /**
  * Stream a text-only turn response
  */
-async function streamTextResponse(
-  res: Response,
-  text: string,
-  usage?: Turn["usage"],
-) {
+async function streamTextResponse(res: Response, text: string) {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
@@ -218,7 +158,7 @@ async function streamTextResponse(
   }
 
   // Send final chunk
-  res.write(createStreamChunk("", "assistant", true, "stop", usage));
+  res.write(createStreamChunk("", "assistant", true, "stop"));
   res.end();
 }
 
@@ -299,26 +239,10 @@ async function streamToolCallResponse(res: Response, turn: Turn) {
     }
   }
 
-  // 4) Send finish (with optional usage data)
+  // 4) Send finish
   const finishReason =
     turn.toolCalls && turn.toolCalls.length > 0 ? "tool_calls" : "stop";
-  const finishChunk: any = {
-    id: `chatcmpl-${now}`,
-    object: "chat.completion.chunk",
-    created: Math.floor(now / 1000),
-    model: "fake-local-agent-model",
-    choices: [
-      {
-        index: 0,
-        delta: {},
-        finish_reason: finishReason,
-      },
-    ],
-  };
-  if (turn.usage) {
-    finishChunk.usage = turn.usage;
-  }
-  res.write(`data: ${JSON.stringify(finishChunk)}\n\n`);
+  res.write(mkChunk({}, finishReason));
   res.write("data: [DONE]\n\n");
   res.end();
 }
@@ -340,44 +264,33 @@ export async function handleLocalAgentFixture(
     const fixture = await loadFixture(fixtureName);
     const sessionId = getSessionId(messages);
 
-    // Determine which outer loop pass we're on based on todo reminder messages
-    const passIndex = countTodoReminderMessages(messages);
-
-    // Determine which turn we're on within the current pass
+    // Determine which turn we're on based on tool result rounds
     const toolResultRounds = countToolResultRounds(messages);
     const turnIndex = toolResultRounds;
 
-    // Get the turns for the current pass
-    const turns = getTurnsForPass(fixture, passIndex);
-
     console.error(
-      `[local-agent] Loaded fixture: ${fixtureName}, Session: ${sessionId}, Pass: ${passIndex}, Turn: ${turnIndex}, Tool rounds: ${toolResultRounds}`,
+      `[local-agent] Loaded fixture: ${fixtureName}, Session: ${sessionId}, Turn: ${turnIndex}, Tool rounds: ${toolResultRounds}`,
     );
 
-    if (turnIndex >= turns.length) {
-      // All turns exhausted for this pass, send a simple completion message
-      console.log(
-        `[local-agent] All turns exhausted for pass ${passIndex}, sending completion`,
-      );
+    if (turnIndex >= fixture.turns.length) {
+      // All turns exhausted, send a simple completion message
+      console.log(`[local-agent] All turns exhausted, sending completion`);
       await streamTextResponse(res, "Task completed.");
       return;
     }
 
-    const turn = turns[turnIndex];
-    console.log(
-      `[local-agent] Executing pass ${passIndex}, turn ${turnIndex}:`,
-      {
-        hasText: !!turn.text,
-        toolCallCount: turn.toolCalls?.length ?? 0,
-      },
-    );
+    const turn = fixture.turns[turnIndex];
+    console.log(`[local-agent] Executing turn ${turnIndex}:`, {
+      hasText: !!turn.text,
+      toolCallCount: turn.toolCalls?.length ?? 0,
+    });
 
     // If this turn has tool calls, stream them
     if (turn.toolCalls && turn.toolCalls.length > 0) {
       await streamToolCallResponse(res, turn);
     } else {
       // Text-only turn
-      await streamTextResponse(res, turn.text || "Done.", turn.usage);
+      await streamTextResponse(res, turn.text || "Done.");
     }
   } catch (error) {
     console.error(`[local-agent] Error handling fixture:`, error);

@@ -6,7 +6,6 @@ import {
   Info,
 } from "lucide-react";
 import { PanelRightClose } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { useAtom, useAtomValue } from "jotai";
 import { selectedAppIdAtom } from "@/atoms/appAtoms";
 import { useVersions } from "@/hooks/useVersions";
@@ -20,7 +19,6 @@ import {
 import { ipc } from "@/ipc/types";
 import { useRouter } from "@tanstack/react-router";
 import { selectedChatIdAtom } from "@/atoms/chatAtoms";
-import { useSelectChat } from "@/hooks/useSelectChat";
 import { useChats } from "@/hooks/useChats";
 import { showError, showSuccess } from "@/lib/toast";
 import { useEffect } from "react";
@@ -45,13 +43,11 @@ export function ChatHeader({
   onTogglePreview,
   onVersionClick,
 }: ChatHeaderProps) {
-  const { t } = useTranslation("chat");
   const appId = useAtomValue(selectedAppIdAtom);
   const { versions, loading: versionsLoading } = useVersions(appId);
   const { navigate } = useRouter();
-  const [selectedChatId] = useAtom(selectedChatIdAtom);
+  const [selectedChatId, setSelectedChatId] = useAtom(selectedChatIdAtom);
   const { invalidateChats } = useChats(appId);
-  const { selectChat } = useSelectChat();
   const { isStreaming } = useStreamChat();
   const isAnyCheckoutVersionInProgress = useAtomValue(
     isAnyCheckoutVersionInProgressAtom,
@@ -82,17 +78,21 @@ export function ChatHeader({
     // If this throws, it will automatically show an error toast
     await renameBranch({ oldBranchName: "master", newBranchName: "main" });
 
-    showSuccess(t("header.masterRenamed"));
+    showSuccess("Master branch renamed to main");
   };
 
   const handleNewChat = async () => {
     if (appId) {
       try {
         const chatId = await ipc.chat.createChat(appId);
+        setSelectedChatId(chatId);
+        navigate({
+          to: "/chat",
+          search: { id: chatId },
+        });
         await invalidateChats();
-        selectChat({ chatId, appId });
       } catch (error) {
-        showError(t("failedCreateChat", { error: (error as any).toString() }));
+        showError(`Failed to create new chat: ${(error as any).toString()}`);
       }
     } else {
       navigate({ to: "/" });
@@ -119,18 +119,18 @@ export function ChatHeader({
                 <>
                   <TooltipProvider>
                     <Tooltip>
-                      <TooltipTrigger>
+                      <TooltipTrigger asChild>
                         <span className="flex items-center  gap-1">
                           {isAnyCheckoutVersionInProgress ? (
                             <>
-                              <span>{t("header.switchingToLatest")}</span>
+                              <span>
+                                Please wait, switching back to latest version...
+                              </span>
                             </>
                           ) : (
                             <>
-                              <strong>
-                                {t("header.warningNotOnBranch").split(":")[0]}:
-                              </strong>
-                              <span>{t("header.notOnBranch")}</span>
+                              <strong>Warning:</strong>
+                              <span>You are not on a branch</span>
                               <Info size={14} />
                             </>
                           )}
@@ -139,8 +139,8 @@ export function ChatHeader({
                       <TooltipContent>
                         <p>
                           {isAnyCheckoutVersionInProgress
-                            ? t("header.checkoutInProgress")
-                            : t("header.checkoutMainBranch")}
+                            ? "Version checkout is currently in progress"
+                            : "Checkout main branch, otherwise changes will not be saved properly"}
                         </p>
                       </TooltipContent>
                     </Tooltip>
@@ -148,9 +148,11 @@ export function ChatHeader({
                 </>
               )}
               {currentBranchName && currentBranchName !== "<no-branch>" && (
-                <span>{t("header.onBranch", { name: currentBranchName })}</span>
+                <span>
+                  You are on branch: <strong>{currentBranchName}</strong>.
+                </span>
               )}
-              {branchInfoLoading && <span>{t("header.checkingBranch")}</span>}
+              {branchInfoLoading && <span>Checking branch...</span>}
             </span>
           </div>
           {currentBranchName === "master" ? (
@@ -160,9 +162,7 @@ export function ChatHeader({
               onClick={handleRenameMasterToMain}
               disabled={isRenamingBranch || branchInfoLoading}
             >
-              {isRenamingBranch
-                ? t("header.renaming")
-                : t("header.renameMasterToMain")}
+              {isRenamingBranch ? "Renaming..." : "Rename master to main"}
             </Button>
           ) : isAnyCheckoutVersionInProgress && !isCheckingOutVersion ? null : (
             <Button
@@ -172,8 +172,8 @@ export function ChatHeader({
               disabled={isCheckingOutVersion || branchInfoLoading}
             >
               {isCheckingOutVersion
-                ? t("header.checkingOut")
-                : t("header.switchToMainBranch")}
+                ? "Checking out..."
+                : "Switch to main branch"}
             </Button>
           )}
         </div>
@@ -192,10 +192,9 @@ export function ChatHeader({
             onClick={handleNewChat}
             variant="ghost"
             className="hidden @2xs:flex items-center justify-start gap-2 mx-2 py-3"
-            data-testid="new-chat-button"
           >
             <PlusCircle size={16} />
-            <span>{t("newChat")}</span>
+            <span>New Chat</span>
           </Button>
           <Button
             onClick={onVersionClick}
@@ -205,7 +204,7 @@ export function ChatHeader({
             <History size={16} />
             {versionsLoading
               ? "..."
-              : `${t("header.versionCount", { count: versions.length })}${versionPostfix}`}
+              : `Version ${versions.length}${versionPostfix}`}
           </Button>
         </div>
 

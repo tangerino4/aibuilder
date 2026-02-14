@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { ipc } from "@/ipc/types";
 import { showError, showSuccess } from "@/lib/toast";
 import {
@@ -29,8 +28,6 @@ export function RenameChatDialog({
   onOpenChange,
   onRename,
 }: RenameChatDialogProps) {
-  const { t } = useTranslation("chat");
-  const { t: tc } = useTranslation("common");
   const [newTitle, setNewTitle] = useState("");
 
   // Reset title when dialog opens
@@ -53,7 +50,7 @@ export function RenameChatDialog({
         chatId,
         title: newTitle.trim(),
       });
-      showSuccess(t("chatRenamed"));
+      showSuccess("Chat renamed successfully");
 
       // Call the parent's onRename callback to refresh the chat list
       onRename();
@@ -61,7 +58,7 @@ export function RenameChatDialog({
       // Close the dialog
       handleOpenChange(false);
     } catch (error) {
-      showError(t("failedRenameChat", { error: (error as any).toString() }));
+      showError(`Failed to rename chat: ${(error as any).toString()}`);
     }
   };
 
@@ -73,20 +70,20 @@ export function RenameChatDialog({
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("renameChat")}</DialogTitle>
-          <DialogDescription>{t("renameChatDescription")}</DialogDescription>
+          <DialogTitle>Rename Chat</DialogTitle>
+          <DialogDescription>Enter a new name for this chat.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="chat-title" className="text-right">
-              {t("chatTitle")}
+              Title
             </Label>
             <Input
               id="chat-title"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               className="col-span-3"
-              placeholder={t("enterChatTitle")}
+              placeholder="Enter chat title..."
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   handleSave();
@@ -97,10 +94,10 @@ export function RenameChatDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={handleClose}>
-            {tc("cancel")}
+            Cancel
           </Button>
           <Button onClick={handleSave} disabled={!newTitle.trim()}>
-            {tc("save")}
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>

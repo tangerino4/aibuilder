@@ -6,8 +6,8 @@ test("file tree search finds content matches and surfaces line numbers", async (
 }) => {
   await po.setUp({ autoApprove: true });
   await po.importApp("minimal");
-  await po.navigation.goToChatTab();
-  await po.previewPanel.selectPreviewMode("code");
+  await po.goToChatTab();
+  await po.selectPreviewMode("code");
   // Wait for the code view to finish loading files
   await expect(
     po.page.getByText("Loading files...", { exact: false }),
@@ -20,7 +20,7 @@ test("file tree search finds content matches and surfaces line numbers", async (
 
   // Content search should find files whose contents match the query and show line info
   await searchInput.fill("import");
-  const resultItem = po.page.getByText("main.tsx").first();
+  const resultItem = po.page.getByText("App.tsx").first();
   await expect(resultItem).toBeVisible({ timeout: Timeout.MEDIUM });
 
   // Files are collapsed by default in the new accordion UI, so we need to click to expand

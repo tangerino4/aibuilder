@@ -6,37 +6,7 @@
  */
 
 import { ImagePart, ModelMessage, TextPart, UserModelMessage } from "ai";
-import type { UserMessageContentPart, Todo } from "./tools/types";
-import { cleanMessageForOpenAI } from "@/ipc/utils/ai_messages_utils";
-
-/**
- * Check if a single todo is incomplete (pending or in_progress).
- */
-const isIncompleteTodo = (todo: Todo): boolean =>
-  todo.status === "pending" || todo.status === "in_progress";
-
-/**
- * Check if there are incomplete todos (pending or in_progress).
- */
-export function hasIncompleteTodos(todos: Todo[]): boolean {
-  return todos.some(isIncompleteTodo);
-}
-
-/**
- * Build a reminder message for incomplete todos.
- */
-export function buildTodoReminderMessage(todos: Todo[]): string {
-  const incompleteTodos = todos.filter(isIncompleteTodo);
-
-  const todoList = incompleteTodos
-    .map((t) => `- [${t.status}] ${t.content}`)
-    .join("\n");
-
-  // Note: The "incomplete todo(s)" substring is used as a detection marker by test
-  // infrastructure in testing/fake-llm-server/ (chatCompletionHandler.ts and
-  // localAgentHandler.ts). Update those files if this text changes.
-  return `You have ${incompleteTodos.length} incomplete todo(s). Please continue and complete them:\n\n${todoList}`;
-}
+import type { UserMessageContentPart } from "./tools/types";
 
 /**
  * A message that has been processed and is ready to inject.
@@ -150,29 +120,17 @@ export function prepareStepMessages<
     messages.length,
   );
 
-  // Clean messages for OpenAI compatibility during multi-step agent flows:
-  // 1. Strip itemId to prevent "Item with id not found" errors
-  // 2. Filter orphaned reasoning to prevent "reasoning without following item" errors
-  const filteredMessages = messages.map(cleanMessageForOpenAI);
-
-  // Check if we need to return modified options
-  const hasInjections = allInjectedMessages.length > 0;
-  const hasFilteredContent = filteredMessages.some(
-    (msg, i) => msg !== messages[i],
-  );
-
-  if (!hasInjections && !hasFilteredContent) {
+  // If no messages to inject, don't modify
+  if (allInjectedMessages.length === 0) {
     return undefined;
   }
 
   // Build the new messages array with injections
   // Cast is safe because InjectedMessage["message"] is a valid ModelMessage
-  const newMessages = hasInjections
-    ? (injectMessagesAtPositions(
-        filteredMessages,
-        allInjectedMessages,
-      ) as TMessage[])
-    : filteredMessages;
+  const newMessages = injectMessagesAtPositions(
+    messages,
+    allInjectedMessages,
+  ) as TMessage[];
 
   return { messages: newMessages, ...rest };
 }

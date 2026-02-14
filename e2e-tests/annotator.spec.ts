@@ -11,15 +11,15 @@ testSkipIfWindows(
     await po.sendPrompt("basic");
 
     // Click the annotator button to activate annotator mode
-    await po.previewPanel.clickPreviewAnnotatorButton();
+    await po.clickPreviewAnnotatorButton();
 
     // Wait for annotator mode to be active
-    await po.previewPanel.waitForAnnotatorMode();
+    await po.waitForAnnotatorMode();
 
     // Submit the screenshot to chat
-    await po.previewPanel.clickAnnotatorSubmit();
+    await po.clickAnnotatorSubmit();
 
-    await expect(po.chatActions.getChatInput()).toContainText(
+    await expect(po.getChatInput()).toContainText(
       "Please update the UI based on these screenshots",
     );
 

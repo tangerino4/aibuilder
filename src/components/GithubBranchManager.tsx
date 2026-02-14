@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -35,11 +34,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from "@/components/ui/tooltip";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -60,6 +54,12 @@ import {
 
 import { Label } from "@/components/ui/label";
 import { showSuccess, showError, showInfo } from "@/lib/toast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import {
   Card,
@@ -68,7 +68,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useResolveMergeConflictsWithAI } from "@/hooks/useResolveMergeConflictsWithAI";
 
 interface BranchManagerProps {
   appId: number;
@@ -108,40 +107,6 @@ export function GithubBranchManager({
     operationType: "merge" | "rebase";
     hasConflicts: boolean;
   } | null>(null);
-  const [isCancellingSync, setIsCancellingSync] = useState(false);
-
-  const { resolveWithAI, isResolving } = useResolveMergeConflictsWithAI({
-    appId,
-    conflicts,
-    onStartResolving: () => {
-      // Clear conflicts state when starting AI resolution
-      setConflicts([]);
-    },
-  });
-
-  const handleCancelSync = async () => {
-    setIsCancellingSync(true);
-    try {
-      const state = await ipc.github.getGitState({ appId });
-      let aborted = false;
-      if (state.rebaseInProgress) {
-        await ipc.github.rebaseAbort({ appId });
-        aborted = true;
-      } else if (state.mergeInProgress) {
-        await ipc.github.mergeAbort({ appId });
-        aborted = true;
-      }
-      setConflicts([]);
-      if (aborted) {
-        showSuccess("Sync cancelled");
-        await loadBranches();
-      }
-    } catch (error: any) {
-      showError(error?.message || "Failed to cancel sync");
-    } finally {
-      setIsCancellingSync(false);
-    }
-  };
 
   const loadBranches = useCallback(async () => {
     setIsLoading(true);
@@ -367,33 +332,34 @@ export function GithubBranchManager({
       setBranchToMerge(null);
       await loadBranches(); // Refresh to see any status changes if we implement them
     } catch (error: any) {
-      // Always check for conflicts when merge fails, regardless of error type
-      // IPC serialization may not preserve error.name, so we check conflicts directly
-      let conflictsDetected: string[] = [];
-      try {
-        conflictsDetected = await ipc.github.getConflicts({ appId });
-      } catch {
-        // If conflict check fails, continue with original error handling below
-      }
-
-      if (conflictsDetected.length > 0) {
-        // Conflicts were detected - show the resolver
-        setConflicts(conflictsDetected);
-        setBranchToMerge(null);
-        showInfo("Merge conflict detected. Please resolve them in the dialog.");
-        return;
-      }
-
-      // No conflicts found - show the original error
-      // Check if it's a merge conflict error for user messaging
-      const errorName = error?.name || "";
+      // Check if it's a merge conflict error (handler converts GitConflictError to MergeConflictError)
       const isConflict =
-        errorName === "MergeConflictError" || errorName === "GitConflictError";
+        error?.name === "MergeConflictError" ||
+        error?.name === "GitConflictError";
 
       if (isConflict) {
-        showError(
-          "Merge conflict detected, but no conflicting files were returned. Please check git status and try again.",
-        );
+        showInfo("Merge conflict detected. Please resolve them in the editor.");
+        // Show conflicts dialog
+        try {
+          const conflicts = await ipc.github.getConflicts({ appId });
+
+          if (conflicts.length > 0) {
+            setConflicts(conflicts);
+            // Close the merge modal since user has been notified
+            setBranchToMerge(null);
+            return;
+          }
+          setConflicts([]);
+          showError(
+            "Merge conflict detected, but no conflicting files were returned. Please check git status and try again.",
+          );
+        } catch (fetchError: any) {
+          setConflicts([]);
+          showError(
+            fetchError.message ||
+              "Merge conflict detected, but failed to fetch conflicting files. Please try again.",
+          );
+        }
       } else {
         showError(error.message || "Failed to merge branch");
       }
@@ -422,7 +388,7 @@ export function GithubBranchManager({
       <div className="flex gap-2">
         <Select
           value={currentBranch || ""}
-          onValueChange={(v) => v && handleSwitchBranch(v)}
+          onValueChange={handleSwitchBranch}
           disabled={
             isSwitching ||
             isDeleting ||
@@ -453,22 +419,23 @@ export function GithubBranchManager({
         </Select>
 
         <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <DropdownMenuTrigger
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "icon" }),
-                  )}
-                  aria-label="Branch actions"
-                  data-testid="branch-actions-menu-trigger"
-                />
-              }
-            >
-              <EllipsisVertical className="h-4 w-4" />
-            </TooltipTrigger>
-            <TooltipContent>Branch actions</TooltipContent>
-          </Tooltip>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    title="Branch actions"
+                    data-testid="branch-actions-menu-trigger"
+                  >
+                    <EllipsisVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Branch actions</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               onClick={() => setShowCreateDialog(true)}
@@ -520,10 +487,7 @@ export function GithubBranchManager({
               </div>
               <div>
                 <Label htmlFor="source-branch">Source Branch</Label>
-                <Select
-                  value={sourceBranch}
-                  onValueChange={(v) => setSourceBranch(v ?? "")}
-                >
+                <Select value={sourceBranch} onValueChange={setSourceBranch}>
                   <SelectTrigger
                     className="mt-2"
                     data-testid="source-branch-select-trigger"
@@ -737,29 +701,12 @@ export function GithubBranchManager({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Conflict Resolution Buttons */}
+      {/* Conflict Resolver */}
       {conflicts.length > 0 && (
-        <div className="mt-3 p-3 rounded-md border border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-900/20">
-          <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-3">
-            {conflicts.length} file{conflicts.length > 1 ? "s" : ""} with merge
-            conflicts: {conflicts.join(", ")}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              onClick={resolveWithAI}
-              disabled={isCancellingSync || isResolving}
-            >
-              {isResolving ? "Resolving..." : "Resolve merge conflicts with AI"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleCancelSync}
-              disabled={isCancellingSync || isResolving}
-            >
-              {isCancellingSync ? "Cancelling..." : "Cancel sync"}
-            </Button>
-          </div>
-        </div>
+        <p className="text-sm text-red-600">
+          There are conflicts in the repository. Please resolve them in the
+          editor.
+        </p>
       )}
 
       <Card className="transition-all duration-200">
@@ -843,11 +790,15 @@ export function GithubBranchManager({
                             if (open) setIsExpanded(true);
                           }}
                         >
-                          <DropdownMenuTrigger
-                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-6 w-6"
-                            data-testid={`branch-actions-${branch}`}
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6"
+                              data-testid={`branch-actions-${branch}`}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem

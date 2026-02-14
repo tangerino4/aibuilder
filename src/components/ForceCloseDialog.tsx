@@ -1,4 +1,3 @@
-import { useTranslation } from "react-i18next";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +27,6 @@ export function ForceCloseDialog({
   onClose,
   performanceData,
 }: ForceCloseDialogProps) {
-  const { t } = useTranslation(["home", "common"]);
   const formatTimestamp = (timestamp: number) => {
     return new Date(timestamp).toLocaleString();
   };
@@ -39,16 +37,19 @@ export function ForceCloseDialog({
         <AlertDialogHeader>
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-5 w-5 text-yellow-500" />
-            <AlertDialogTitle>{t("home:forceCloseDetected")}</AlertDialogTitle>
+            <AlertDialogTitle>Force Close Detected</AlertDialogTitle>
           </div>
-          <AlertDialogDescription render={<div />}>
-            <div className="space-y-4 pt-2 text-muted-foreground">
-              <div className="text-base">{t("home:forceCloseDescription")}</div>
+          <AlertDialogDescription asChild>
+            <div className="space-y-4 pt-2">
+              <div className="text-base">
+                The app was not closed properly the last time it was running.
+                This could indicate a crash or unexpected termination.
+              </div>
 
               {performanceData && (
                 <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
                   <div className="font-semibold text-sm text-foreground">
-                    {t("home:lastKnownState")}{" "}
+                    Last Known State:{" "}
                     <span className="font-normal text-muted-foreground">
                       {formatTimestamp(performanceData.timestamp)}
                     </span>
@@ -58,22 +59,18 @@ export function ForceCloseDialog({
                     {/* Process Metrics */}
                     <div className="space-y-2">
                       <div className="font-medium text-foreground">
-                        {t("home:processMetrics")}
+                        Process Metrics
                       </div>
                       <div className="space-y-1">
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            {t("home:memory")}
-                          </span>
+                          <span className="text-muted-foreground">Memory:</span>
                           <span className="font-mono">
                             {performanceData.memoryUsageMB} MB
                           </span>
                         </div>
                         {performanceData.cpuUsagePercent !== undefined && (
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground">
-                              {t("home:cpu")}
-                            </span>
+                            <span className="text-muted-foreground">CPU:</span>
                             <span className="font-mono">
                               {performanceData.cpuUsagePercent}%
                             </span>
@@ -87,7 +84,7 @@ export function ForceCloseDialog({
                       performanceData.systemCpuPercent !== undefined) && (
                       <div className="space-y-2">
                         <div className="font-medium text-foreground">
-                          {t("home:systemMetrics")}
+                          System Metrics
                         </div>
                         <div className="space-y-1">
                           {performanceData.systemMemoryUsageMB !== undefined &&
@@ -95,7 +92,7 @@ export function ForceCloseDialog({
                               undefined && (
                               <div className="flex justify-between">
                                 <span className="text-muted-foreground">
-                                  {t("home:memory")}
+                                  Memory:
                                 </span>
                                 <span className="font-mono">
                                   {performanceData.systemMemoryUsageMB} /{" "}
@@ -106,7 +103,7 @@ export function ForceCloseDialog({
                           {performanceData.systemCpuPercent !== undefined && (
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">
-                                {t("home:cpu")}
+                                CPU:
                               </span>
                               <span className="font-mono">
                                 {performanceData.systemCpuPercent}%
@@ -123,9 +120,7 @@ export function ForceCloseDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction onClick={onClose}>
-            {t("common:ok")}
-          </AlertDialogAction>
+          <AlertDialogAction onClick={onClose}>OK</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

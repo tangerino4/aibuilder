@@ -1,16 +1,12 @@
 - paragraph: "[dump]"
 - paragraph: "[[dyad-dump-path=*]]"
-- button "Copy":
+- button:
   - img
 - img
 - text: Approved
 - img
-- text: auto
-- img
 - text: less than a minute ago
-- button "Copy Request ID":
-  - img
-- button "Undo":
+- button "Request ID":
   - img
 - button "Retry":
   - img

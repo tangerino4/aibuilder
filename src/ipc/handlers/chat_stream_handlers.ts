@@ -83,10 +83,10 @@ import { parseAppMentions } from "@/shared/parse_mention_apps";
 import { prompts as promptsTable } from "../../db/schema";
 import { inArray } from "drizzle-orm";
 import { replacePromptReference } from "../utils/replacePromptReference";
-import { parsePlanFile, validatePlanId } from "./planUtils";
 import { mcpManager } from "../utils/mcp_manager";
 import z from "zod";
 import {
+  isDyadProEnabled,
   isBasicAgentMode,
   isSupabaseConnected,
   isTurboEditsV2Enabled,
@@ -368,42 +368,6 @@ export function registerChatStreamHandlers() {
         logger.error("Failed to inline referenced prompts:", e);
       }
 
-      // Expand /implement-plan= into full implementation prompt
-      // Keep the original short form for display in the UI; the expanded
-      // content is only injected into the AI message history.
-      let implementPlanDisplayPrompt: string | undefined;
-      const implementPlanMatch = userPrompt.match(/^\/implement-plan=(.+)$/);
-      if (implementPlanMatch) {
-        try {
-          implementPlanDisplayPrompt = userPrompt;
-          const planSlug = implementPlanMatch[1];
-          validatePlanId(planSlug);
-          const appPath = getDyadAppPath(chat.app.path);
-          const planFilePath = path.join(
-            appPath,
-            ".dyad",
-            "plans",
-            `${planSlug}.md`,
-          );
-          const raw = await fs.promises.readFile(planFilePath, "utf-8");
-          const { meta, content } = parsePlanFile(raw);
-
-          const planPath = `.dyad/plans/${planSlug}.md`;
-
-          userPrompt = `Please implement the following plan:
-
-## ${meta.title || "Implementation Plan"}
-
-${content}
-
-Start implementing this plan now. Follow the steps outlined and create/modify the necessary files.
-You may update the plan at \`${planPath}\` to mark your progress.`;
-        } catch (e) {
-          implementPlanDisplayPrompt = undefined;
-          logger.error("Failed to expand /implement-plan= prompt:", e);
-        }
-      }
-
       const componentsToProcess = req.selectedComponents || [];
 
       if (componentsToProcess.length > 0) {
@@ -453,7 +417,7 @@ ${componentSnippet}
         .values({
           chatId: req.chatId,
           role: "user",
-          content: implementPlanDisplayPrompt ?? userPrompt,
+          content: userPrompt,
         })
         .returning({ id: messages.id });
       const userMessageId = insertedUserMessage.id;
@@ -570,10 +534,6 @@ ${componentSnippet}
           mentionedAppNames,
           updatedChat.app.id, // Exclude current app
         );
-        const willUseLocalAgentStream =
-          (settings.selectedChatMode === "local-agent" ||
-            settings.selectedChatMode === "ask") &&
-          !mentionedAppsCodebases.length;
 
         const isDeepContextEnabled =
           isEngineEnabled &&
@@ -615,21 +575,6 @@ ${componentSnippet}
           sourceCommitHash: message.sourceCommitHash,
           commitHash: message.commitHash,
         }));
-
-        // The DB stores the short /implement-plan= display form; inject the
-        // expanded plan content into the AI message history so the model
-        // receives the full plan.
-        if (implementPlanDisplayPrompt) {
-          for (let i = messageHistory.length - 1; i >= 0; i--) {
-            if (messageHistory[i].role === "user") {
-              messageHistory[i] = {
-                ...messageHistory[i],
-                content: userPrompt,
-              };
-              break;
-            }
-          }
-        }
 
         // For Dyad Pro + Deep Context, we set to 200 chat turns (+1)
         // this is to enable more cache hits. Practically, users should
@@ -683,10 +628,12 @@ ${componentSnippet}
           `Theme for app ${updatedChat.app.id}: ${updatedChat.app.themeId ?? "none"}, prompt length: ${themePrompt.length} chars`,
         );
 
-        // Migration on read converts "agent" to "build", so no need to check for it here
         let systemPrompt = constructSystemPrompt({
           aiRules,
-          chatMode: settings.selectedChatMode,
+          chatMode:
+            settings.selectedChatMode === "agent"
+              ? "build"
+              : settings.selectedChatMode,
           enableTurboEditsV2: isTurboEditsV2Enabled(settings),
           themePrompt,
           basicAgentMode: isBasicAgentMode(settings),
@@ -777,22 +724,8 @@ ${componentSnippet}
         // print out the dyad-write tags.
         // Usually, AI models will want to use the image as reference to generate code (e.g. UI mockups) anyways, so
         // it's not that critical to include the image analysis instructions.
-        const isAskMode = settings.selectedChatMode === "ask";
         if (hasUploadedAttachments) {
-          if (willUseLocalAgentStream && !isAskMode) {
-            systemPrompt += `
-
-When files are attached to this conversation, upload them to the codebase using the \`write_file\` tool.
-Use the attachment ID (e.g., DYAD_ATTACHMENT_0) as the content, and it will be automatically resolved to the actual file content.
-
-Example for file with id of DYAD_ATTACHMENT_0:
-\`\`\`
-write_file(path="src/components/Button.jsx", content="DYAD_ATTACHMENT_0", description="Upload file to codebase")
-\`\`\`
-
-`;
-          } else if (!isAskMode) {
-            systemPrompt += `
+          systemPrompt += `
   
 When files are attached to this conversation, upload them to the codebase using this exact format:
 
@@ -806,7 +739,6 @@ DYAD_ATTACHMENT_0
 </dyad-write>
 
   `;
-          }
         } else if (hasImageAttachments) {
           systemPrompt += `
 
@@ -887,7 +819,11 @@ This conversation includes one or more image attachments. When the user uploads 
             }
             // Save aiMessagesJson for modes that use handleLocalAgentStream
             // (which reads from DB and needs structured image content)
-
+            const willUseLocalAgentStream =
+              settings.selectedChatMode === "local-agent" ||
+              (settings.selectedChatMode === "ask" &&
+                isDyadProEnabled(settings) &&
+                !mentionedAppsCodebases.length);
             if (willUseLocalAgentStream) {
               // Insert into DB (with size guard)
               const userAiMessagesJson = getAiMessagesJsonIfWithinLimit([
@@ -1078,11 +1014,11 @@ This conversation includes one or more image attachments. When the user uploads 
           return fullResponse;
         };
 
-        // Handle ask mode: use local-agent in read-only mode
-        // This gives users access to code reading tools while in ask mode
-        // Ask mode does not consume free agent quota
+        // Handle pro ask mode: use local-agent in read-only mode
+        // This gives pro users access to code reading tools while in ask mode
         if (
           settings.selectedChatMode === "ask" &&
+          isDyadProEnabled(settings) &&
           !mentionedAppsCodebases.length
         ) {
           // Reconstruct system prompt for local-agent read-only mode
@@ -1094,54 +1030,17 @@ This conversation includes one or more image attachments. When the user uploads 
             readOnly: true,
           });
 
-          // Return value indicates success/failure for quota tracking.
-          // Ask mode doesn't consume quota, but we still capture it for
-          // consistent error handling.
-          const streamSuccess = await handleLocalAgentStream(
-            event,
-            req,
-            abortController,
-            {
-              placeholderMessageId: placeholderAssistantMessage.id,
-              // Note: this is using the read-only system prompt rather than the
-              // regular system prompt which gets overrides for special intents
-              // like summarize chat, security review, etc.
-              //
-              // This is OK because those intents should always happen in a new chat
-              // and new chats will default to non-ask modes.
-              systemPrompt: readOnlySystemPrompt,
-              dyadRequestId: dyadRequestId ?? "[no-request-id]",
-              readOnly: true,
-              messageOverride: isSummarizeIntent ? chatMessages : undefined,
-            },
-          );
-          if (!streamSuccess) {
-            logger.warn(
-              "Ask mode local agent stream did not complete successfully",
-            );
-          }
-          return;
-        }
-
-        // Handle plan mode: use local-agent with plan tools only
-        // Plan mode is for requirements gathering and creating implementation plans
-        if (
-          settings.selectedChatMode === "plan" &&
-          !mentionedAppsCodebases.length
-        ) {
-          // Reconstruct system prompt for plan mode
-          const planModeSystemPrompt = constructSystemPrompt({
-            aiRules,
-            chatMode: "plan",
-            enableTurboEditsV2: false,
-            themePrompt,
-          });
-
           await handleLocalAgentStream(event, req, abortController, {
             placeholderMessageId: placeholderAssistantMessage.id,
-            systemPrompt: planModeSystemPrompt,
+            // Note: this is using the read-only system prompt rather than the
+            // regular system prompt which gets overrides for special intents
+            // like summarize chat, security review, etc.
+            //
+            // This is OK because those intents should always happen in a new chat
+            // and new chats will default to non-ask modes.
+            systemPrompt: readOnlySystemPrompt,
             dyadRequestId: dyadRequestId ?? "[no-request-id]",
-            planModeOnly: true,
+            readOnly: true,
             messageOverride: isSummarizeIntent ? chatMessages : undefined,
           });
           return;
@@ -1200,58 +1099,46 @@ This conversation includes one or more image attachments. When the user uploads 
           return;
         }
 
-        // Use MCP agent code path if:
-        // 1. The enableMcpServersForBuildMode experiment is on AND
-        // 2. Mode is "build" AND there are enabled MCP servers
-        if (
-          settings.enableMcpServersForBuildMode &&
-          settings.selectedChatMode === "build"
-        ) {
+        if (settings.selectedChatMode === "agent") {
           const tools = await getMcpTools(event);
-          const hasEnabledMcpServers = Object.keys(tools).length > 0;
 
-          // Only run MCP agent path if build mode has enabled MCP servers
-          if (hasEnabledMcpServers) {
-            const { fullStream } = await simpleStreamText({
-              chatMessages: limitedHistoryChatMessages,
-              modelClient,
-              tools: {
-                ...tools,
-                "generate-code": {
-                  description:
-                    "ALWAYS use this tool whenever generating or editing code for the codebase.",
-                  inputSchema: z.object({}),
-                  execute: async () => "",
-                },
+          const { fullStream } = await simpleStreamText({
+            chatMessages: limitedHistoryChatMessages,
+            modelClient,
+            tools: {
+              ...tools,
+              "generate-code": {
+                description:
+                  "ALWAYS use this tool whenever generating or editing code for the codebase.",
+                inputSchema: z.object({}),
+                execute: async () => "",
               },
-              systemPromptOverride: constructSystemPrompt({
-                aiRules: await readAiRules(
-                  getDyadAppPath(updatedChat.app.path),
-                ),
-                chatMode: "build",
-                enableTurboEditsV2: false,
-              }),
-              files: files,
-              dyadDisableFiles: true,
-            });
+            },
+            systemPromptOverride: constructSystemPrompt({
+              aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
+              chatMode: "agent",
+              enableTurboEditsV2: false,
+            }),
+            files: files,
+            dyadDisableFiles: true,
+          });
 
-            const result = await processStreamChunks({
-              fullStream,
-              fullResponse,
-              abortController,
-              chatId: req.chatId,
-              processResponseChunkUpdate,
-            });
-            fullResponse = result.fullResponse;
-            chatMessages.push({
-              role: "assistant",
-              content: fullResponse,
-            });
-            chatMessages.push({
-              role: "user",
-              content: "OK.",
-            });
-          }
+          const result = await processStreamChunks({
+            fullStream,
+            fullResponse,
+            abortController,
+            chatId: req.chatId,
+            processResponseChunkUpdate,
+          });
+          fullResponse = result.fullResponse;
+          chatMessages.push({
+            role: "assistant",
+            content: fullResponse,
+          });
+          chatMessages.push({
+            role: "user",
+            content: "OK.",
+          });
         }
 
         // When calling streamText, the messages need to be properly formatted for mixed content
@@ -1630,13 +1517,11 @@ ${problemReport.problems
             updatedFiles: status.updatedFiles ?? false,
             extraFiles: status.extraFiles,
             extraFilesError: status.extraFilesError,
-            chatSummary,
           } satisfies ChatResponseEnd);
         } else {
           safeSend(event.sender, "chat:response:end", {
             chatId: req.chatId,
             updatedFiles: false,
-            chatSummary,
           } satisfies ChatResponseEnd);
         }
       }

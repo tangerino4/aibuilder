@@ -1,12 +1,6 @@
 import React from "react";
 import { CustomTagState } from "./stateTypes";
-import { Database } from "lucide-react";
-import {
-  DyadCard,
-  DyadCardHeader,
-  DyadBadge,
-  DyadStateIndicator,
-} from "./DyadCardPrimitives";
+import { Database, Loader2 } from "lucide-react";
 
 interface DyadDatabaseSchemaProps {
   node: {
@@ -26,18 +20,20 @@ export function DyadDatabaseSchema({
   const content = typeof children === "string" ? children : "";
 
   return (
-    <DyadCard state={state} accentColor="teal">
-      <DyadCardHeader icon={<Database size={15} />} accentColor="teal">
-        <DyadBadge color="teal">Database Schema</DyadBadge>
-        {isLoading && <DyadStateIndicator state="pending" />}
-      </DyadCardHeader>
+    <div className="my-2 border rounded-md overflow-hidden">
+      <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b">
+        {isLoading ? (
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        ) : (
+          <Database className="size-4 text-muted-foreground" />
+        )}
+        <span className="font-medium text-sm">Database Schema</span>
+      </div>
       {content && (
-        <div className="px-3 pb-3">
-          <div className="p-3 text-xs font-mono whitespace-pre-wrap max-h-60 overflow-y-auto bg-muted/20 rounded-lg">
-            {content}
-          </div>
+        <div className="p-3 text-xs font-mono whitespace-pre-wrap max-h-60 overflow-y-auto bg-muted/20">
+          {content}
         </div>
       )}
-    </DyadCard>
+    </div>
   );
 }
